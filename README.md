@@ -13,16 +13,17 @@ docker compose up -d            # PostgreSQL (cổng 5434) và Mailpit
 
 cd api
 go run ./cmd/seed               # tạo dữ liệu mẫu, chỉ cần một lần
-go run ./cmd/server             # API ở http://127.0.0.1:8090
+go run ./cmd/fakegoogle         # Google giả để đăng nhập thử, mở terminal riêng
+go run ./cmd/server             # API ở http://127.0.0.1:8090, mở terminal riêng
 
 cd web                          # mở terminal khác
 npm install
 npm run dev                     # http://localhost:3000
 ```
 
-Email đặt lại mật khẩu không được gửi ra ngoài mà nằm trong Mailpit: http://localhost:8026.
+Khi chưa cấu hình SMTP, email mời không được gửi ra ngoài mà nằm trong Mailpit: http://localhost:8026. Muốn gửi thật thì điền các dòng `SMTP_*` và `MAIL_FROM` trong `api/.env` theo hướng dẫn ở `api/.env.example`, rồi chạy lại API.
 
-Tài khoản mẫu, mật khẩu chung `taskboard123`:
+Khi chưa cấu hình Google, nút "Đăng nhập bằng Google" mở một trang giả để chọn tài khoản mẫu hoặc gõ email bất kỳ:
 
 | Email | Vai trò |
 |---|---|
@@ -30,6 +31,14 @@ Tài khoản mẫu, mật khẩu chung `taskboard123`:
 | binh@demo.local | Quản trị |
 | chi@demo.local | Thành viên |
 | dung@demo.local | Người xem |
+
+### Dùng Google thật
+
+1. Mở [Google Cloud Console](https://console.cloud.google.com/auth/clients), tạo project, điền tên ứng dụng ở phần Branding.
+2. Vào **Clients → Create client**, chọn **Web application**. Ở **Authorized redirect URIs** thêm đúng địa chỉ `http://localhost:3000/api/auth/google/callback`.
+3. Chép `api/.env.example` thành `api/.env`, điền Client ID và Client secret, rồi chạy lại API. Không cần `fakegoogle` nữa.
+
+Khi ứng dụng còn ở trạng thái Testing, chỉ các email được thêm vào **Audience → Test users** mới đăng nhập được. Khi deploy, thêm một redirect URI với tên miền thật và đặt `APP_URL` theo tên miền đó.
 
 ## Kiểm thử
 
@@ -39,7 +48,7 @@ TEST_DATABASE_URL='postgres://taskboard:taskboard@127.0.0.1:5434/taskboard?sslmo
 
 cd web
 npx playwright install chromium # một lần
-npx playwright test             # tự bật API và web nếu chưa chạy
+npx playwright test             # tự bật Google giả, API và web nếu chưa chạy
 ```
 
 Trên PowerShell, đặt biến bằng `$env:TEST_DATABASE_URL = '...'` rồi chạy `go test ./...`. Thiếu biến này thì các test cần database sẽ bị bỏ qua.
@@ -57,15 +66,22 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 - **Sửa đồng thời**: mỗi thẻ có số phiên bản. Hai người sửa hai trường khác nhau thì được gộp; sửa cùng một trường thì người lưu sau được hỏi giữ bản nào. Xem `patchCard` trong `web/src/lib/api.ts`.
 - **Kéo mượt**: giao diện đổi ngay, yêu cầu gửi lần lượt; server báo lỗi thì thẻ về chỗ cũ. Xem `web/src/lib/data.ts`.
 - **Phân quyền** kiểm tra ở server, định nghĩa một chỗ trong `api/internal/authz/authz.go`. Người ngoài nhóm nhận 404 để không biết bảng có tồn tại.
-- **Đăng nhập** bằng cookie httpOnly; database chỉ lưu hash của token.
+- **Lời mời** qua email dùng một lần và chỉ đúng địa chỉ đó nhận được; link mời dùng chung tới khi hết hạn hoặc bị thu hồi. Người mời mất quyền thì lời mời họ tạo cũng mất hiệu lực. Xem `api/internal/store/members.go`.
+- **Email** nằm trong hàng đợi ở bảng `email_jobs`, được tạo cùng giao dịch với lời mời nên không thể có lời mời mà mất thư. Worker chạy trong API nhận thư bằng `FOR UPDATE SKIP LOCKED`, lỗi tạm thời thì thử lại sau 1, 5 và 30 phút. Mỗi thư được gửi ít nhất một lần: server chết đúng lúc vừa gửi xong thì thư có thể đến hai lần. Xem `api/internal/mail/worker.go`.
+- **Đăng nhập** qua Google bằng OAuth, có PKCE, `state` và `nonce`; ứng dụng không giữ mật khẩu. Người dùng được nhận diện bằng mã tài khoản Google, không phải email. Phiên nằm trong cookie httpOnly, database chỉ lưu hash của token. Riêng token mời qua email nằm trong thư chờ gửi, và bị xóa khi thư gửi xong hoặc bị bỏ. Xem `api/internal/httpapi/auth.go`.
 - **Lịch sử** thay đổi đã được ghi vào bảng `activity_logs`, chưa có màn hình xem.
 
 ## Cấu hình
 
-API đọc `ADDR`, `DATABASE_URL`, `APP_URL`, `UPLOAD_DIR`, `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` (mặc định trong `api/internal/config/config.go`). Web đọc `API_URL` lúc build. Khi `APP_URL` là `https://`, cookie chỉ gửi qua HTTPS.
+API đọc biến môi trường hoặc tệp `api/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADDR`, `DATABASE_URL`, `APP_URL`, `UPLOAD_DIR`, `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` (mặc định trong `api/internal/config/config.go`). Web đọc `API_URL` lúc build. Khi `APP_URL` là `https://`, cookie chỉ gửi qua HTTPS và API từ chối chạy nếu thiếu khóa Google.
 
 ## Lộ trình
 
 - [x] **Giai đoạn 1**: tài khoản, nhóm, bảng, cột, thẻ, kéo thả
-- [ ] **Giai đoạn 2**: mời thành viên, thời gian thực, checklist, bình luận, đính kèm, thông báo
+- [ ] **Giai đoạn 2**
+  - [x] mời thành viên, đổi vai trò, xóa nhóm
+  - [x] hàng đợi gửi email, tự thử lại
+  - [ ] thời gian thực và người đang online
+  - [ ] checklist, bình luận, @nhắc tên, đính kèm file
+  - [ ] thông báo
 - [ ] **Giai đoạn 3**: tìm kiếm và lọc, lịch sử hoạt động, lịch, thống kê

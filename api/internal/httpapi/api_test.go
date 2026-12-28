@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -11,34 +12,78 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/textproto"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"taskboard/api/internal/authz"
 	"taskboard/api/internal/config"
 	"taskboard/api/internal/database"
+	"taskboard/api/internal/fakegoogle"
+	"taskboard/api/internal/mail"
 	"taskboard/api/internal/store"
 )
+
+const appURL = "http://app.test"
 
 type sentMail struct{ to, body string }
 
 type fakeMail chan sentMail
 
-func (f fakeMail) Send(to, _, body string) error { f <- sentMail{to, body}; return nil }
+func (f fakeMail) Send(m mail.Message) error {
+	switch {
+	case strings.HasPrefix(m.To, "hong@"):
+		return errors.New("mất mạng")
+	case strings.HasPrefix(m.To, "khongco@"):
+		return &textproto.Error{Code: 550, Msg: "no such user"}
+	}
+	f <- sentMail{m.To, m.Body}
+	return nil
+}
 
 type env struct {
 	*testing.T
 	url   string
 	store *store.Store
+	pool  *pgxpool.Pool
 	mail  fakeMail
+}
+
+// deliver chạy worker tới khi hết thư đến lượt.
+func (e env) deliver() {
+	e.Helper()
+	w := mail.Worker{Store: e.store, Sender: e.mail}
+	for {
+		worked, err := w.SendNext(context.Background())
+		if err != nil {
+			e.Fatal(err)
+		}
+		if !worked {
+			return
+		}
+	}
+}
+
+// nextMail gửi các thư đang chờ và trả về thư đầu tiên.
+func (e env) nextMail() sentMail {
+	e.Helper()
+	e.deliver()
+	select {
+	case m := <-e.mail:
+		return m
+	default:
+		e.Fatal("không có thư nào được gửi")
+		return sentMail{}
+	}
 }
 
 // newEnv chạy API thật trên một database riêng, tạo mới và xóa sau mỗi test.
@@ -62,21 +107,27 @@ func newEnv(t *testing.T) env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var idp *fakegoogle.Server
+	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { idp.Handler().ServeHTTP(w, r) }))
+	if idp, err = fakegoogle.New(google.URL); err != nil {
+		t.Fatal(err)
+	}
 	st, sender := store.New(pool), make(fakeMail, 10)
-	handler, err := New(config.Config{AppURL: "http://app.test", UploadDir: t.TempDir()}, st, sender).Handler()
+	handler, err := New(config.Config{AppURL: appURL, UploadDir: t.TempDir(), GoogleIssuer: google.URL, GoogleClientID: "id", GoogleClientSecret: "secret"}, st).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(handler)
 	t.Cleanup(func() {
 		srv.Close()
+		google.Close()
 		pool.Close()
 		if _, err := admin.Exec(ctx, "DROP DATABASE "+name); err != nil {
 			t.Error(err)
 		}
 		admin.Close(ctx)
 	})
-	return env{t, srv.URL, st, sender}
+	return env{t, srv.URL, st, pool, sender}
 }
 
 type client struct {
@@ -87,14 +138,39 @@ type client struct {
 
 func (e env) client() *client {
 	jar, _ := cookiejar.New(nil)
-	return &client{env: e, http: &http.Client{Jar: jar}}
+	// Không tự đi theo chuyển hướng, để test nhìn thấy từng bước của luồng đăng nhập.
+	return &client{env: e, http: &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+}
+
+// redirect mở một địa chỉ và trả về nơi nó chuyển tới; địa chỉ của ứng dụng được đổi sang API đang test.
+func (c *client) redirect(address string) string {
+	c.Helper()
+	res, err := c.http.Get(strings.Replace(address, appURL, c.url, 1))
+	if err != nil {
+		c.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusFound {
+		c.Fatalf("GET %s = %d, want 302", address, res.StatusCode)
+	}
+	return res.Header.Get("Location")
+}
+
+// signIn đi hết luồng đăng nhập và trả về trang cuối cùng.
+func (c *client) signIn(email, next string) string {
+	c.Helper()
+	authorize := c.redirect(appURL + "/api/auth/google?next=" + url.QueryEscape(next))
+	return c.redirect(c.redirect(authorize + "&email=" + url.QueryEscape(email) + "&name=" + url.QueryEscape(email)))
 }
 
 func (e env) signUp(email string) *client {
 	e.Helper()
 	c := e.client()
+	if got := c.signIn(email, ""); got != appURL+"/" {
+		e.Fatalf("đăng nhập %s dẫn tới %s", email, got)
+	}
 	var user struct{ ID string }
-	c.call("POST", "/auth/register", body{"name": email, "email": email, "password": "mat-khau-dai"}, 201, &user)
+	c.call("GET", "/me", nil, 200, &user)
 	c.id = user.ID
 	return c
 }
@@ -170,52 +246,6 @@ func (e env) equal(got, want []string) {
 	if !slices.Equal(got, want) {
 		e.Fatalf("got %v, want %v", got, want)
 	}
-}
-
-func TestAuth(t *testing.T) {
-	e := newEnv(t)
-	a := e.signUp("a@test.vn")
-	a.call("GET", "/me", nil, 200, nil)
-
-	other := e.client()
-	other.call("GET", "/me", nil, 401, nil)
-	other.call("POST", "/auth/register", body{"name": "A", "email": " A@Test.vn ", "password": "mat-khau-dai"}, 409, nil)
-	other.call("POST", "/auth/register", body{"name": "", "email": "sai", "password": "ngan"}, 422, nil)
-	other.call("POST", "/auth/login", body{"email": "a@test.vn", "password": "sai-mat-khau"}, 401, nil)
-	other.call("POST", "/auth/login", body{"email": "A@test.vn", "password": "mat-khau-dai"}, 200, nil)
-	other.call("POST", "/auth/logout", nil, 204, nil)
-	other.call("GET", "/me", nil, 401, nil)
-	a.call("GET", "/me", nil, 200, nil)
-
-	for range 10 {
-		other.call("POST", "/auth/login", body{"email": "b@test.vn", "password": "x"}, 401, nil)
-	}
-	other.call("POST", "/auth/login", body{"email": "b@test.vn", "password": "x"}, 429, nil)
-}
-
-func TestPasswordReset(t *testing.T) {
-	e := newEnv(t)
-	a, guest := e.signUp("a@test.vn"), e.client()
-	guest.call("POST", "/auth/forgot-password", body{"email": "khong-co@test.vn"}, 204, nil)
-	guest.call("POST", "/auth/forgot-password", body{"email": "a@test.vn"}, 204, nil)
-
-	var m sentMail
-	select {
-	case m = <-e.mail:
-	case <-time.After(5 * time.Second):
-		t.Fatal("không nhận được email")
-	}
-	if m.to != "a@test.vn" {
-		t.Fatalf("gửi nhầm tới %s", m.to)
-	}
-	token := regexp.MustCompile(`http://app\.test/reset-password\?token=(\S+)`).FindStringSubmatch(m.body)[1]
-
-	guest.call("POST", "/auth/reset-password", body{"token": "sai", "password": "mat-khau-moi"}, 400, nil)
-	guest.call("POST", "/auth/reset-password", body{"token": token, "password": "mat-khau-moi"}, 204, nil)
-	guest.call("POST", "/auth/reset-password", body{"token": token, "password": "mat-khau-khac"}, 400, nil)
-	a.call("GET", "/me", nil, 401, nil) // phiên cũ bị đăng xuất
-	guest.call("POST", "/auth/login", body{"email": "a@test.vn", "password": "mat-khau-dai"}, 401, nil)
-	guest.call("POST", "/auth/login", body{"email": "a@test.vn", "password": "mat-khau-moi"}, 200, nil)
 }
 
 func TestProfile(t *testing.T) {

@@ -15,12 +15,16 @@ import (
 
 var (
 	ErrNotFound       = errors.New("not found")
-	ErrEmailTaken     = errors.New("email already registered")
-	ErrInvalidToken   = errors.New("invalid or expired token")
+	ErrEmailTaken     = errors.New("email belongs to another account")
 	ErrStale          = errors.New("board changed since the client loaded it")
 	ErrColumnArchived = errors.New("column is archived")
 	ErrNotMember      = errors.New("assignee is not a workspace member")
 	ErrUnknownLabel   = errors.New("label does not belong to the board")
+	ErrInvalidInvite  = errors.New("invalid or expired invite")
+	ErrInviteEmail    = errors.New("invite was sent to another email")
+	ErrAlreadyMember  = errors.New("already a workspace member")
+	ErrLastOwner      = errors.New("workspace needs at least one owner")
+	ErrForbidden      = errors.New("role does not allow this action")
 )
 
 // ConflictError báo thẻ đã bị người khác sửa; Current là bản mới nhất.

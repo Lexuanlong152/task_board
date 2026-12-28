@@ -62,7 +62,7 @@ export default function ProfilePage() {
         </div>
         <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
           <Field label="Tên" name="name" defaultValue={user.name} autoComplete="name" maxLength={80} error={form.fields.name} />
-          <Field label="Email" value={user.email} readOnly />
+          <Field label="Email" value={user.email} readOnly hint="Lấy từ tài khoản Google của bạn." />
           <FormError>{form.message}</FormError>
           <Button type="submit" pending={form.pending} className="justify-self-start">Lưu hồ sơ</Button>
         </form>

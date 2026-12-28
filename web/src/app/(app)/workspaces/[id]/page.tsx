@@ -1,25 +1,26 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, Plus } from "lucide-react";
+import { ArchiveRestore, Ellipsis, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Avatar, Button, Loading, LoadError, NameDialog } from "@/components/ui";
+import { MembersSection } from "@/components/members";
+import { Button, ConfirmDialog, IconButton, Loading, LoadError, Menu, MenuItem, NameDialog } from "@/components/ui";
 import { api, messageOf } from "@/lib/api";
 import { keys, useWorkspace } from "@/lib/data";
-import { roleNames } from "@/lib/format";
 
 export default function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const client = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { data, error, refetch } = useWorkspace(id);
   if (!data) return error ? <LoadError error={error} retry={refetch} /> : <Loading />;
 
-  const { workspace, members, boards } = data;
+  const { workspace, boards } = data;
   const canManage = workspace.role === "owner" || workspace.role === "admin";
   const active = boards.filter((b) => !b.archivedAt);
   const archived = boards.filter((b) => b.archivedAt);
@@ -36,7 +37,14 @@ export default function WorkspacePage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <Link href="/" className="text-muted hover:text-ink hover:underline">Nhóm của bạn</Link>
-      <h1 className="mt-1 mb-8 text-2xl font-semibold break-words">{workspace.name}</h1>
+      <div className="mt-1 mb-8 flex items-start justify-between gap-3">
+        <h1 className="min-w-0 text-2xl font-semibold break-words">{workspace.name}</h1>
+        {workspace.role === "owner" && (
+          <Menu trigger={<IconButton label="Tùy chọn nhóm"><Ellipsis className="size-5" /></IconButton>}>
+            <MenuItem danger icon={<Trash2 />} onSelect={() => setDeleting(true)}>Xóa nhóm</MenuItem>
+          </Menu>
+        )}
+      </div>
       <div className="grid gap-10 md:grid-cols-[1fr_17rem]">
         <section aria-labelledby="boards">
           <div className="mb-3 flex min-h-9 items-center justify-between">
@@ -72,21 +80,20 @@ export default function WorkspacePage() {
             </details>
           )}
         </section>
-        <section aria-labelledby="members">
-          <h2 id="members" className="mb-3 flex min-h-9 items-center text-base font-semibold">Thành viên ({members.length})</h2>
-          <ul className="grid gap-3.5">
-            {members.map((m) => (
-              <li key={m.id} className="flex items-center gap-3">
-                <Avatar user={m} className="size-9 text-xs" />
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{m.name}</p>
-                  <p className="text-muted">{roleNames[m.role]}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <MembersSection data={data} />
       </div>
+      {deleting && (
+        <ConfirmDialog
+          title="Xóa nhóm" action="Xóa vĩnh viễn" typed={workspace.name} onClose={() => setDeleting(false)}
+          onConfirm={async () => {
+            await api("DELETE", `/workspaces/${id}`);
+            router.replace("/");
+            void client.invalidateQueries({ queryKey: keys.workspaces });
+          }}
+        >
+          Toàn bộ {boards.length} bảng cùng mọi thẻ trong nhóm sẽ bị xóa với tất cả thành viên. Không thể khôi phục.
+        </ConfirmDialog>
+      )}
       {creating && (
         <NameDialog
           title="Tạo bảng" label="Tên bảng" action="Tạo bảng" max={80} onClose={() => setCreating(false)}

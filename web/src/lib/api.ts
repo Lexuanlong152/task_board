@@ -6,6 +6,15 @@ export type Member = User & { role: Role };
 export type Workspace = { id: string; name: string; role: Role; memberCount: number; boardCount: number };
 export type BoardSummary = { id: string; name: string; archivedAt: string | null; cardCount: number };
 export type WorkspaceDetail = { workspace: Workspace; members: Member[]; boards: BoardSummary[] };
+export type EmailStatus = "pending" | "retrying" | "sent" | "failed";
+export type Invite = {
+  id: string; email: string | null; role: Role; inviterName: string; expiresAt: string;
+  emailStatus: EmailStatus | null;
+};
+export type InviteInfo = {
+  workspaceId: string; workspaceName: string; inviterName: string; email: string | null; role: Role; expiresAt: string;
+  signedInAs: string | null; isMember: boolean;
+};
 export type Column = { id: string; name: string; position: number; isDone: boolean };
 export type Label = { id: string; name: string; color: string };
 export type Card = {

@@ -8,15 +8,11 @@ import (
 	"log"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"taskboard/api/internal/authz"
 	"taskboard/api/internal/config"
 	"taskboard/api/internal/database"
 	"taskboard/api/internal/store"
 )
-
-const password = "taskboard123"
 
 func main() {
 	if err := run(context.Background()); err != nil {
@@ -25,17 +21,17 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	pool, err := database.Open(ctx, config.Load().DatabaseURL)
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 	st := store.New(pool)
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return err
-	}
 	people := []struct {
 		email, name string
 		role        authz.Role
@@ -47,7 +43,7 @@ func run(ctx context.Context) error {
 	}
 	ids := make([]string, len(people))
 	for i, p := range people {
-		user, err := st.CreateUser(ctx, p.email, p.name, string(hash))
+		user, err := st.CreateUser(ctx, p.email, p.name)
 		if errors.Is(err, store.ErrEmailTaken) {
 			fmt.Println("Dữ liệu mẫu đã có sẵn, không tạo thêm.")
 			return nil
@@ -129,7 +125,7 @@ func run(ctx context.Context) error {
 		}
 	}
 
-	fmt.Println("Đã tạo dữ liệu mẫu. Mật khẩu chung:", password)
+	fmt.Println("Đã tạo dữ liệu mẫu. Chọn các tài khoản này ở trang đăng nhập của Google giả:")
 	for _, p := range people {
 		fmt.Printf("  %-18s %s (%s)\n", p.email, p.name, p.role)
 	}

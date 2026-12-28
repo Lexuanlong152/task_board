@@ -5,7 +5,7 @@ import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import {
   api, ApiError, CardConflict, messageOf, patchCard,
-  type Archived, type Board, type Card, type CardPatch, type User, type Workspace, type WorkspaceDetail,
+  type Archived, type Board, type Card, type CardPatch, type Invite, type User, type Workspace, type WorkspaceDetail,
 } from "./api";
 import { moveCard, placeAfter, type Place } from "./order";
 
@@ -13,6 +13,7 @@ export const keys = {
   me: ["me"],
   workspaces: ["workspaces"],
   workspace: (id: string) => ["workspace", id],
+  invites: (id: string) => ["workspace", id, "invites"],
   board: (id: string) => ["board", id],
   archived: (id: string) => ["board", id, "archived"],
 };
@@ -21,6 +22,13 @@ export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<User
 export const useWorkspaces = () => useQuery({ queryKey: keys.workspaces, queryFn: () => api<Workspace[]>("GET", "/workspaces") });
 export const useWorkspace = (id: string) =>
   useQuery({ queryKey: keys.workspace(id), queryFn: () => api<WorkspaceDetail>("GET", `/workspaces/${id}`) });
+export const useInvites = (id: string) =>
+  useQuery({
+    queryKey: keys.invites(id),
+    queryFn: () => api<Invite[]>("GET", `/workspaces/${id}/invites`),
+    // Thư được gửi sau ở server, nên hỏi lại tới khi mọi thư có kết quả.
+    refetchInterval: ({ state }) => state.data?.some((i) => i.emailStatus === "pending" || i.emailStatus === "retrying") ? 2_000 : false,
+  });
 export const useBoard = (id: string) => useQuery({ queryKey: keys.board(id), queryFn: () => api<Board>("GET", `/boards/${id}`) });
 export const useArchived = (id: string) =>
   useQuery({ queryKey: keys.archived(id), queryFn: () => api<Archived>("GET", `/boards/${id}/archived`) });

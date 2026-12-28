@@ -30,14 +30,19 @@ func badRequest(message string) error {
 	return apiError{status: http.StatusBadRequest, Code: "bad_request", Message: message}
 }
 
+const forbiddenMessage = "Vai trò của bạn không cho phép thao tác này."
+
 var storeErrors = map[error]apiError{
 	store.ErrNotFound:       {status: 404, Code: "not_found", Message: "Không tìm thấy nội dung này hoặc bạn không có quyền xem."},
-	store.ErrEmailTaken:     {status: 409, Code: "email_taken", Message: "Email này đã được đăng ký.", Fields: map[string]string{"email": "Email này đã được đăng ký."}},
-	store.ErrInvalidToken:   {status: 400, Code: "invalid_token", Message: "Link đặt lại mật khẩu đã hết hạn hoặc đã được dùng."},
 	store.ErrStale:          {status: 409, Code: "stale", Message: "Bảng vừa được người khác thay đổi. Hãy thử lại."},
 	store.ErrColumnArchived: {status: 409, Code: "column_archived", Message: "Cột này đang được lưu trữ. Hãy khôi phục cột trước."},
 	store.ErrNotMember:      {status: 400, Code: "not_member", Message: "Người phụ trách phải là thành viên của nhóm."},
 	store.ErrUnknownLabel:   {status: 400, Code: "unknown_label", Message: "Nhãn này không còn trong bảng."},
+	store.ErrInvalidInvite:  {status: 404, Code: "invalid_invite", Message: "Lời mời không còn hiệu lực. Hãy xin người mời một lời mời mới."},
+	store.ErrInviteEmail:    {status: 403, Code: "invite_email", Message: "Lời mời này được gửi cho một địa chỉ email khác."},
+	store.ErrAlreadyMember:  {status: 409, Code: "already_member", Message: "Người này đã ở trong nhóm.", Fields: map[string]string{"email": "Người này đã ở trong nhóm."}},
+	store.ErrLastOwner:      {status: 409, Code: "last_owner", Message: "Nhóm cần ít nhất một chủ nhóm. Hãy chuyển vai trò chủ nhóm cho người khác trước."},
+	store.ErrForbidden:      {status: 403, Code: "forbidden", Message: forbiddenMessage},
 }
 
 func handle(fn func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
@@ -148,7 +153,7 @@ func (s *Server) authorize(r *http.Request, kind store.Resource, action authz.Ac
 		return "", access, err
 	}
 	if !access.Role.Can(action) {
-		return "", access, apiError{status: 403, Code: "forbidden", Message: "Vai trò của bạn không cho phép thao tác này."}
+		return "", access, apiError{status: 403, Code: "forbidden", Message: forbiddenMessage}
 	}
 	if access.BoardArchived && action != authz.ViewBoard && action != authz.ManageBoards {
 		return "", access, apiError{status: 409, Code: "board_archived", Message: "Bảng này đang được lưu trữ nên không thể sửa."}
