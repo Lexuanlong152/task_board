@@ -4,13 +4,15 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
+  forbidOnly: !!process.env.CI,
   workers: 4,
   timeout: 45_000,
   expect: { timeout: 10_000 },
   use: { baseURL: process.env.BASE_URL ?? "http://localhost:3000", locale: "vi-VN", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
-    { command: "go run ./cmd/seed && go run ./cmd/server", cwd: "../api", url: "http://127.0.0.1:8090/api/health", reuseExistingServer: true, timeout: 120_000 },
-    { command: "npm run dev", url: "http://localhost:3000/login", reuseExistingServer: true, timeout: 120_000 },
+    { command: "go run ./cmd/seed && go run ./cmd/server", cwd: "../api", url: "http://127.0.0.1:8090/api/health", reuseExistingServer: true, timeout: 240_000 },
+    // CI kiểm tra đúng bản production sẽ được deploy.
+    { command: process.env.CI ? "npm run build && npm run start" : "npm run dev", url: "http://localhost:3000/login", reuseExistingServer: true, timeout: 240_000 },
   ],
 });

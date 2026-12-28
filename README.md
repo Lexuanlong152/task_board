@@ -1,5 +1,7 @@
 # Task Board
 
+[![CI](https://github.com/Lexuanlong152/task_board/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Lexuanlong152/task_board/actions/workflows/ci.yml)
+
 Bảng công việc kéo thả cho nhóm nhỏ. Giao diện Next.js, API viết bằng Go, dữ liệu trong PostgreSQL.
 
 ## Chạy trên máy
@@ -41,6 +43,8 @@ npx playwright test             # tự bật API và web nếu chưa chạy
 ```
 
 Trên PowerShell, đặt biến bằng `$env:TEST_DATABASE_URL = '...'` rồi chạy `go test ./...`. Thiếu biến này thì các test cần database sẽ bị bỏ qua.
+
+GitHub Actions chạy toàn bộ các bước trên khi push lên `main`, `develop` hoặc mở pull request. Test trình duyệt fail thì trace nằm trong mục Artifacts của lần chạy.
 
 ## Cách hoạt động
 
