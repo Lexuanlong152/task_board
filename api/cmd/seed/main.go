@@ -1,0 +1,137 @@
+// Lệnh seed tạo dữ liệu mẫu để demo: bốn tài khoản, mỗi người một vai trò, và một bảng có sẵn thẻ.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"taskboard/api/internal/authz"
+	"taskboard/api/internal/config"
+	"taskboard/api/internal/database"
+	"taskboard/api/internal/store"
+)
+
+const password = "taskboard123"
+
+func main() {
+	if err := run(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(ctx context.Context) error {
+	pool, err := database.Open(ctx, config.Load().DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	st := store.New(pool)
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	people := []struct {
+		email, name string
+		role        authz.Role
+	}{
+		{"an@demo.local", "Nguyễn Hoài An", authz.Owner},
+		{"binh@demo.local", "Trần Thanh Bình", authz.Admin},
+		{"chi@demo.local", "Lê Khánh Chi", authz.Member},
+		{"dung@demo.local", "Phạm Tiến Dũng", authz.Viewer},
+	}
+	ids := make([]string, len(people))
+	for i, p := range people {
+		user, err := st.CreateUser(ctx, p.email, p.name, string(hash))
+		if errors.Is(err, store.ErrEmailTaken) {
+			fmt.Println("Dữ liệu mẫu đã có sẵn, không tạo thêm.")
+			return nil
+		} else if err != nil {
+			return err
+		}
+		ids[i] = user.ID
+	}
+
+	ws, err := st.CreateWorkspace(ctx, ids[0], "Nhóm Sản phẩm")
+	if err != nil {
+		return err
+	}
+	for i, p := range people[1:] {
+		if err := st.AddMember(ctx, ws.ID, ids[i+1], p.role); err != nil {
+			return err
+		}
+	}
+	boardID, err := st.CreateBoard(ctx, ws.ID, ids[0], "Ra mắt ứng dụng đặt lịch")
+	if err != nil {
+		return err
+	}
+	if _, err := st.CreateBoard(ctx, ws.ID, ids[0], "Nội dung tháng 1"); err != nil {
+		return err
+	}
+	columns, err := st.Columns(ctx, boardID)
+	if err != nil {
+		return err
+	}
+	labels := map[string]string{}
+	for _, l := range []struct{ name, color string }{{"Giao diện", "purple"}, {"API", "teal"}, {"Lỗi", "red"}, {"Nghiên cứu", "yellow"}} {
+		label, err := st.CreateLabel(ctx, boardID, l.name, l.color)
+		if err != nil {
+			return err
+		}
+		labels[l.name] = label.ID
+	}
+
+	const nobody = -1
+	const noDue = -1000
+	cards := []struct {
+		column             int
+		title, description string
+		assignee, due      int
+		priority           string
+		labels             []string
+	}{
+		{0, "Gửi email nhắc lịch trước 24 giờ", "Khách nhận email một ngày trước giờ hẹn.\n\n- Có nút đổi lịch\n- Có nút hủy lịch", 1, 5, "medium", []string{"API"}},
+		{0, "Phỏng vấn 5 chủ salon về cách xếp lịch", "", 2, 2, "high", []string{"Nghiên cứu"}},
+		{0, "Trang chọn dịch vụ trên điện thoại", "", nobody, noDue, "none", []string{"Giao diện"}},
+		{0, "Viết điều khoản sử dụng", "", nobody, 12, "low", nil},
+		{1, "Trùng lịch khi hai khách đặt cùng một giờ", "Tái hiện: mở hai trình duyệt, chọn cùng khung 9:00 rồi bấm đặt gần như đồng thời.", 1, -1, "urgent", []string{"Lỗi", "API"}},
+		{1, "Màn hình lịch theo tuần cho nhân viên", "", 2, 0, "high", []string{"Giao diện"}},
+		{2, "Thiết kế cơ sở dữ liệu lịch hẹn", "", 0, -6, "medium", []string{"API"}},
+		{2, "Chọn cổng thanh toán", "", 0, noDue, "none", []string{"Nghiên cứu"}},
+	}
+	for _, c := range cards {
+		card, err := st.CreateCard(ctx, boardID, columns[c.column].ID, ids[0], c.title)
+		if err != nil {
+			return err
+		}
+		patch := store.CardPatch{Version: card.Version, Description: &c.description, Priority: &c.priority}
+		if c.assignee != nobody {
+			assignee := &ids[c.assignee]
+			patch.AssigneeID = &assignee
+		}
+		if c.due != noDue {
+			day := time.Now().AddDate(0, 0, c.due).Format(time.DateOnly)
+			due := &day
+			patch.DueDate = &due
+		}
+		chosen := []string{}
+		for _, name := range c.labels {
+			chosen = append(chosen, labels[name])
+		}
+		patch.LabelIDs = &chosen
+		if _, err := st.UpdateCard(ctx, ws.ID, card.ID, ids[0], patch); err != nil {
+			return err
+		}
+	}
+
+	fmt.Println("Đã tạo dữ liệu mẫu. Mật khẩu chung:", password)
+	for _, p := range people {
+		fmt.Printf("  %-18s %s (%s)\n", p.email, p.name, p.role)
+	}
+	return nil
+}
