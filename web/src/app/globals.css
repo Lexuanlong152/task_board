@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @theme {
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
@@ -8,16 +9,36 @@
   --color-surface: #ffffff;
   --color-line: #cbd7cf;
   --color-ink: #15251e;
-  --color-muted: #51635a;
   --color-brand: #1d6a50;
   --color-brand-dark: #113b2e;
   --color-danger: #b3261e;
+
+  /* Tên màu mà các thành phần shadcn/ui dùng, trỏ về bảng màu ở trên. */
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-ink);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: #ffffff;
+  --color-muted: var(--color-well);
+  --color-muted-foreground: #51635a;
+  --color-accent: var(--color-canvas);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: var(--color-danger);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-brand);
 
   --shadow-card: 0 1px 2px rgb(17 59 46 / 0.14);
   --shadow-lift: 0 12px 28px rgb(17 59 46 / 0.24);
 }
 
 @layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
   :root {
     color-scheme: light;
   }

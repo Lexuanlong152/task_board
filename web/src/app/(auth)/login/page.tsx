@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { GoogleButton } from "@/components/google-button";
-import { FormError } from "@/components/ui";
+import { FormError } from "@/components/common";
 
 const errors: Record<string, string> = {
   login_cancelled: "Bạn đã hủy đăng nhập.",
@@ -28,7 +28,7 @@ export default function LoginPage() {
   return (
     <>
       <h1 className="mb-1 text-lg font-semibold">Đăng nhập</h1>
-      <p className="mb-5 text-muted">Lần đầu đăng nhập, tài khoản sẽ được tạo tự động.</p>
+      <p className="mb-5 text-muted-foreground">Lần đầu đăng nhập, tài khoản sẽ được tạo tự động.</p>
       <Suspense><Login /></Suspense>
     </>
   );

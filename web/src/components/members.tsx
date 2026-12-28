@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Ellipsis, Link2, LogOut, Mail, RotateCw, UserCog, UserMinus, UserPlus, X } from "lucide-react";
+import { CloseCircle, Copy, CopySuccess, Link2, Logout, More, Refresh, Sms, UserAdd, UserEdit, UserMinus } from "iconsax-reactjs";
 import { useRouter } from "next/navigation";
 import { Tabs } from "radix-ui";
 import { useState } from "react";
@@ -9,7 +9,8 @@ import { toast } from "sonner";
 import { api, messageOf, type Invite, type Member, type Role, type WorkspaceDetail } from "@/lib/api";
 import { keys, useInvites, useMe, useSubmit } from "@/lib/data";
 import { emailStatusNames, roleNames, timeLeft } from "@/lib/format";
-import { Avatar, Button, ConfirmDialog, Dialog, Field, FormError, IconButton, inputStyle, Menu, MenuItem, Select } from "./ui";
+import { Avatar, Button, ConfirmDialog, Dialog, Field, FormError, IconButton, Menu, MenuItem, SelectField } from "./common";
+import { Input } from "./ui/input";
 
 const rank: Record<Role, number> = { viewer: 1, member: 2, admin: 3, owner: 4 };
 const roles = Object.keys(roleNames) as Role[];
@@ -45,7 +46,7 @@ export function MembersSection({ data }: { data: WorkspaceDetail }) {
     <section aria-labelledby="members">
       <div className="mb-3 flex min-h-9 items-center justify-between">
         <h2 id="members" className="text-base font-semibold">Thành viên ({members.length})</h2>
-        {canManage && <Button look="secondary" onClick={() => setInviting(true)}><UserPlus aria-hidden className="size-4" /> Mời</Button>}
+        {canManage && <Button look="secondary" onClick={() => setInviting(true)}><UserAdd aria-hidden className="size-4" /> Mời</Button>}
       </div>
       <ul className="grid grid-cols-1 gap-3.5">
         {members.map((m) => {
@@ -56,14 +57,14 @@ export function MembersSection({ data }: { data: WorkspaceDetail }) {
               <Avatar user={m} className="size-9 text-xs" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium" title={m.email}>{m.name}{self && " (bạn)"}</p>
-                <p className="text-muted">{roleNames[m.role]}</p>
+                <p className="text-muted-foreground">{roleNames[m.role]}</p>
               </div>
               {(self || isOwner || canRemove) && (
-                <Menu trigger={<IconButton label={`Tùy chọn cho ${m.name}`}><Ellipsis className="size-4.5" /></IconButton>}>
+                <Menu trigger={<IconButton label={`Tùy chọn cho ${m.name}`}><More className="size-4.5" /></IconButton>}>
                   {isOwner && roles.filter((r) => r !== m.role).map((r) => (
-                    <MenuItem key={r} icon={<UserCog />} onSelect={() => setRole(m, r)}>Đổi thành {roleNames[r]}</MenuItem>
+                    <MenuItem key={r} icon={<UserEdit />} onSelect={() => setRole(m, r)}>Đổi thành {roleNames[r]}</MenuItem>
                   ))}
-                  {self && <MenuItem danger icon={<LogOut />} onSelect={() => setRemoving(m)}>Rời nhóm</MenuItem>}
+                  {self && <MenuItem danger icon={<Logout />} onSelect={() => setRemoving(m)}>Rời nhóm</MenuItem>}
                   {canRemove && <MenuItem danger icon={<UserMinus />} onSelect={() => setRemoving(m)}>Xóa khỏi nhóm</MenuItem>}
                 </Menu>
               )}
@@ -121,17 +122,17 @@ function PendingInvites({ workspaceId }: { workspaceId: string }) {
       <h3 className="mb-2 font-semibold">Lời mời đang chờ</h3>
       <ul className="grid grid-cols-1 gap-3">
         {data.map((i) => {
-          const Icon = i.email ? Mail : Link2;
+          const Icon = i.email ? Sms : Link2;
           return (
             <li key={i.id} className="flex items-center gap-3">
-              <Icon aria-hidden className="size-4 shrink-0 text-muted" />
+              <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 <p className="truncate" title={i.email ?? undefined}>{i.email ?? "Link mời"}</p>
-                <p className="text-muted">{roleNames[i.role]}, {timeLeft(i.expiresAt)}</p>
-                {i.emailStatus && <p className={i.emailStatus === "failed" ? "text-danger" : "text-muted"}>{emailStatusNames[i.emailStatus]}</p>}
+                <p className="text-muted-foreground">{roleNames[i.role]}, {timeLeft(i.expiresAt)}</p>
+                {i.emailStatus && <p className={i.emailStatus === "failed" ? "text-danger" : "text-muted-foreground"}>{emailStatusNames[i.emailStatus]}</p>}
               </div>
-              {i.emailStatus === "failed" && <IconButton label={`Gửi lại lời mời ${i.email}`} onClick={() => resend(i)}><RotateCw className="size-4" /></IconButton>}
-              <IconButton label={`Thu hồi lời mời ${i.email ?? `bằng link cho ${roleNames[i.role]}`}`} onClick={() => revoke(i)}><X className="size-4" /></IconButton>
+              {i.emailStatus === "failed" && <IconButton label={`Gửi lại lời mời ${i.email}`} onClick={() => resend(i)}><Refresh className="size-4" /></IconButton>}
+              <IconButton label={`Thu hồi lời mời ${i.email ?? `bằng link cho ${roleNames[i.role]}`}`} onClick={() => revoke(i)}><CloseCircle className="size-4" /></IconButton>
             </li>
           );
         })}
@@ -140,7 +141,7 @@ function PendingInvites({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-const tabStyle = "min-h-9 flex-1 rounded-md px-3 font-medium text-muted data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-card";
+const tabStyle = "min-h-9 flex-1 rounded-md px-3 font-medium text-muted-foreground data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-card";
 
 function InviteDialog({ workspaceId, canInviteAdmin, onClose }: { workspaceId: string; canInviteAdmin: boolean; onClose: () => void }) {
   const client = useQueryClient();
@@ -168,13 +169,11 @@ function InviteDialog({ workspaceId, canInviteAdmin, onClose }: { workspaceId: s
       toast.error("Trình duyệt không cho chép tự động. Hãy chọn link rồi chép bằng tay.");
     }
   }
-  const roleOptions = (
-    <>
-      <option value="member">Thành viên: tạo, sửa và kéo thẻ</option>
-      <option value="viewer">Người xem: chỉ xem</option>
-      {canInviteAdmin && <option value="admin">Quản trị: thêm quyền quản lý bảng và thành viên</option>}
-    </>
-  );
+  const roleOptions = [
+    { value: "member", label: "Thành viên: tạo, sửa và kéo thẻ" },
+    { value: "viewer", label: "Người xem: chỉ xem" },
+    ...(canInviteAdmin ? [{ value: "admin", label: "Quản trị: thêm quyền quản lý bảng và thành viên" }] : []),
+  ];
   return (
     <Dialog title="Mời vào nhóm" onClose={onClose}>
       <Tabs.Root defaultValue="email">
@@ -185,7 +184,7 @@ function InviteDialog({ workspaceId, canInviteAdmin, onClose }: { workspaceId: s
         <Tabs.Content value="email" tabIndex={-1}>
           <form onSubmit={byEmail.onSubmit} noValidate className="grid gap-4">
             <Field label="Email người được mời" name="email" type="email" autoComplete="off" error={byEmail.fields.email} hint="Người được mời cần đăng nhập Google bằng đúng email này. Lời mời có hiệu lực 7 ngày." />
-            <Select label="Vai trò" name="role" error={byEmail.fields.role}>{roleOptions}</Select>
+            <SelectField label="Vai trò" name="role" error={byEmail.fields.role} options={roleOptions} />
             <FormError>{byEmail.message}</FormError>
             <Button type="submit" pending={byEmail.pending} className="justify-self-end">Gửi lời mời</Button>
           </form>
@@ -195,19 +194,15 @@ function InviteDialog({ workspaceId, canInviteAdmin, onClose }: { workspaceId: s
             <div className="grid gap-4">
               <p>Ai có link này đều vào được nhóm cho tới khi link hết hạn. Link chỉ hiện một lần, hãy chép ngay.</p>
               <div className="flex gap-2">
-                <input readOnly aria-label="Link mời" value={url} onFocus={(e) => e.target.select()} className={inputStyle} />
-                <Button onClick={copy} className="shrink-0">{copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}{copied ? "Đã chép" : "Chép"}</Button>
+                <Input readOnly aria-label="Link mời" value={url} onFocus={(e) => e.target.select()} />
+                <Button onClick={copy} className="shrink-0">{copied ? <CopySuccess aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}{copied ? "Đã chép" : "Chép"}</Button>
               </div>
               <Button look="secondary" onClick={() => setUrl(null)} className="justify-self-start">Tạo link khác</Button>
             </div>
           ) : (
             <form onSubmit={byLink.onSubmit} className="grid gap-4">
-              <Select label="Vai trò" name="role" error={byLink.fields.role}>{roleOptions}</Select>
-              <Select label="Hết hạn sau" name="days" defaultValue="7" error={byLink.fields.days}>
-                <option value="1">1 ngày</option>
-                <option value="7">7 ngày</option>
-                <option value="30">30 ngày</option>
-              </Select>
+              <SelectField label="Vai trò" name="role" error={byLink.fields.role} options={roleOptions} />
+              <SelectField label="Hết hạn sau" name="days" defaultValue="7" error={byLink.fields.days} options={["1", "7", "30"].map((n) => ({ value: n, label: `${n} ngày` }))} />
               <FormError>{byLink.message}</FormError>
               <Button type="submit" pending={byLink.pending} className="justify-self-end">Tạo link</Button>
             </form>

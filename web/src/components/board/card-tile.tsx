@@ -3,16 +3,16 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { AlignLeft, Calendar, ChevronDown, ChevronsUp, ChevronUp, Equal } from "lucide-react";
+import { type Icon, ArrowDown2, ArrowUp2, Calendar, Danger, Minus, TextalignLeft } from "iconsax-reactjs";
 import type { Board, Card, Priority } from "@/lib/api";
 import { dueInfo, labelColors, priorityNames } from "@/lib/format";
-import { Avatar } from "../ui";
+import { Avatar } from "../common";
 
-const priorityIcons: Record<Exclude<Priority, "none">, { Icon: typeof Equal; color: string }> = {
-  low: { Icon: ChevronDown, color: "text-sky-800" },
-  medium: { Icon: Equal, color: "text-amber-800" },
-  high: { Icon: ChevronUp, color: "text-orange-800" },
-  urgent: { Icon: ChevronsUp, color: "text-danger" },
+const priorityIcons: Record<Exclude<Priority, "none">, { Icon: Icon; color: string }> = {
+  low: { Icon: ArrowDown2, color: "text-sky-800" },
+  medium: { Icon: Minus, color: "text-amber-800" },
+  high: { Icon: ArrowUp2, color: "text-orange-800" },
+  urgent: { Icon: Danger, color: "text-danger" },
 };
 
 export function LabelChip({ name, color }: { name: string; color: string }) {
@@ -31,7 +31,7 @@ export function CardFace({ card, board, lifted }: { card: Card; board: Board; li
       {labels.length > 0 && <div className="flex flex-wrap gap-1">{labels.map((l) => <LabelChip key={l.id} {...l} />)}</div>}
       <p className="leading-snug break-words">{card.title}</p>
       {(due || priority || assignee || card.description) && (
-        <div className="flex min-h-6 items-center gap-3 text-xs text-muted">
+        <div className="flex min-h-6 items-center gap-3 text-xs text-muted-foreground">
           {due && (
             <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap", due.tone === "late" && "font-semibold text-danger", due.tone === "soon" && "font-semibold text-amber-800")}>
               <Calendar aria-hidden className="size-3.5" />{due.text}
@@ -39,10 +39,10 @@ export function CardFace({ card, board, lifted }: { card: Card; board: Board; li
           )}
           {priority && (
             <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap", priority.color)}>
-              <priority.Icon aria-hidden className="size-3.5" strokeWidth={2.5} />{priorityNames[card.priority]}
+              <priority.Icon aria-hidden className="size-3.5" />{priorityNames[card.priority]}
             </span>
           )}
-          {card.description && <AlignLeft role="img" aria-label="Có mô tả" className="size-3.5" />}
+          {card.description && <TextalignLeft role="img" aria-label="Có mô tả" className="size-3.5" />}
           {assignee && <span className="ml-auto"><Avatar user={assignee} className="size-6 text-[10px]" /></span>}
         </div>
       )}

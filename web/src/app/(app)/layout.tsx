@@ -1,10 +1,10 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { Logout, User } from "iconsax-reactjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Avatar, Loading, LoadError, Menu, MenuItem } from "@/components/ui";
+import { Avatar, Loading, LoadError, Menu, MenuItem } from "@/components/common";
 import { api, ApiError, messageOf } from "@/lib/api";
 import { useMe } from "@/lib/data";
 
@@ -39,8 +39,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </button>
           }
         >
-          <MenuItem icon={<UserRound />} onSelect={() => router.push("/profile")}>Hồ sơ</MenuItem>
-          <MenuItem icon={<LogOut />} onSelect={logout}>Đăng xuất</MenuItem>
+          <MenuItem icon={<User />} onSelect={() => router.push("/profile")}>Hồ sơ</MenuItem>
+          <MenuItem icon={<Logout />} onSelect={logout}>Đăng xuất</MenuItem>
         </Menu>
       </header>
       <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>

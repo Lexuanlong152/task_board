@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { BoardView } from "@/components/board/board-view";
-import { Loading, LoadError } from "@/components/ui";
+import { Loading, LoadError } from "@/components/common";
 import { useBoard } from "@/lib/data";
 
 export default function BoardPage() {

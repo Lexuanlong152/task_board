@@ -5,14 +5,14 @@ import {
   type Announcements, type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Archive, ArchiveRestore, Ellipsis, Pencil, Plus } from "lucide-react";
+import { Add, ArchiveBox, ArrowRotateLeft, Edit2, More } from "iconsax-reactjs";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Board, CardConflict } from "@/lib/api";
 import { useBoardActions } from "@/lib/data";
 import { afterIdOf, cardsIn, moveCard, placeOf, type Place } from "@/lib/order";
-import { Button, IconButton, Menu, MenuItem, NameDialog } from "../ui";
+import { Button, IconButton, Menu, MenuItem, NameDialog } from "../common";
 import { ArchivedDialog } from "./archived-dialog";
 import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-tile";
@@ -161,16 +161,16 @@ export function BoardView({ data }: { data: Board }) {
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3 sm:px-6">
         <div className="min-w-0">
-          <Link href={`/workspaces/${data.board.workspaceId}`} className="text-muted hover:text-ink hover:underline">{data.board.workspaceName}</Link>
+          <Link href={`/workspaces/${data.board.workspaceId}`} className="text-muted-foreground hover:text-ink hover:underline">{data.board.workspaceName}</Link>
           <h1 className="truncate text-xl font-semibold" title={data.board.name}>{data.board.name}</h1>
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <Button look="ghost" onClick={() => setDialog("archived")}><Archive aria-hidden className="size-4" /> Đã lưu trữ</Button>
+          <Button look="ghost" onClick={() => setDialog("archived")}><ArchiveBox aria-hidden className="size-4" /> Đã lưu trữ</Button>
           {canManage && (
-            <Menu trigger={<IconButton label="Tùy chọn bảng"><Ellipsis className="size-5" /></IconButton>}>
-              <MenuItem icon={<Pencil />} onSelect={() => setDialog("rename")}>Đổi tên bảng</MenuItem>
+            <Menu trigger={<IconButton label="Tùy chọn bảng"><More className="size-5" /></IconButton>}>
+              <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên bảng</MenuItem>
               <MenuItem
-                icon={data.board.archivedAt ? <ArchiveRestore /> : <Archive />}
+                icon={data.board.archivedAt ? <ArrowRotateLeft /> : <ArchiveBox />}
                 onSelect={() => actions.send("PATCH", `/boards/${boardId}`, { archived: !data.board.archivedAt })}
               >
                 {data.board.archivedAt ? "Khôi phục bảng" : "Lưu trữ bảng"}
@@ -209,7 +209,7 @@ export function BoardView({ data }: { data: Board }) {
           </SortableContext>
           {canEdit && (
             <Button look="ghost" onClick={() => setDialog("column")} className="min-h-12 w-72 shrink-0 justify-start! bg-well/60">
-              <Plus aria-hidden className="size-4" /> Thêm cột
+              <Add aria-hidden className="size-4" /> Thêm cột
             </Button>
           )}
         </div>
@@ -218,7 +218,7 @@ export function BoardView({ data }: { data: Board }) {
           {draggedColumn && (
             <div className="w-72 cursor-grabbing rounded-lg bg-well p-3 shadow-lift">
               <p className="truncate font-semibold">{draggedColumn.name}</p>
-              <p className="mt-1 text-muted">{cardsIn(board.cards, draggedColumn.id).length} thẻ</p>
+              <p className="mt-1 text-muted-foreground">{cardsIn(board.cards, draggedColumn.id).length} thẻ</p>
             </div>
           )}
         </DragOverlay>

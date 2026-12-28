@@ -1,10 +1,10 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Upload } from "lucide-react";
+import { GalleryExport } from "iconsax-reactjs";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Avatar, Button, Field, FormError } from "@/components/ui";
+import { Avatar, Button, Field, FormError } from "@/components/common";
 import { api, messageOf, type User } from "@/lib/api";
 import { keys, useMe, useSubmit } from "@/lib/data";
 
@@ -45,11 +45,11 @@ export default function ProfilePage() {
           <div className="grid gap-2">
             <div className="flex flex-wrap gap-2">
               <Button look="secondary" pending={busy} onClick={() => picker.current?.click()}>
-                {!busy && <Upload aria-hidden className="size-4" />} Đổi ảnh
+                {!busy && <GalleryExport aria-hidden className="size-4" />} Đổi ảnh
               </Button>
               {user.avatarUrl && <Button look="danger" disabled={busy} onClick={() => changeAvatar()}>Gỡ ảnh</Button>}
             </div>
-            <p className="text-muted">JPG, PNG hoặc WebP, tối đa 5 MB.</p>
+            <p className="text-muted-foreground">JPG, PNG hoặc WebP, tối đa 5 MB.</p>
           </div>
           <input
             ref={picker} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Ảnh đại diện"

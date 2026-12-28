@@ -65,6 +65,7 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 - **Kéo đồng thời**: mỗi lần kéo khóa dòng của bảng trong giao dịch, nên các lần kéo xếp hàng và không trùng vị trí.
 - **Sửa đồng thời**: mỗi thẻ có số phiên bản. Hai người sửa hai trường khác nhau thì được gộp; sửa cùng một trường thì người lưu sau được hỏi giữ bản nào. Xem `patchCard` trong `web/src/lib/api.ts`.
 - **Kéo mượt**: giao diện đổi ngay, yêu cầu gửi lần lượt; server báo lỗi thì thẻ về chỗ cũ. Xem `web/src/lib/data.ts`.
+- **Giao diện**: ô nhập, ô chọn và lịch lấy từ shadcn/ui, nằm trong `web/src/components/ui`; icon dùng `iconsax-reactjs`. Lệnh `npx shadcn add` tạo file dùng `lucide-react`, nhớ đổi sang Iconsax.
 - **Phân quyền** kiểm tra ở server, định nghĩa một chỗ trong `api/internal/authz/authz.go`. Người ngoài nhóm nhận 404 để không biết bảng có tồn tại.
 - **Lời mời** qua email dùng một lần và chỉ đúng địa chỉ đó nhận được; link mời dùng chung tới khi hết hạn hoặc bị thu hồi. Người mời mất quyền thì lời mời họ tạo cũng mất hiệu lực. Xem `api/internal/store/members.go`.
 - **Email** nằm trong hàng đợi ở bảng `email_jobs`, được tạo cùng giao dịch với lời mời nên không thể có lời mời mà mất thư. Worker chạy trong API nhận thư bằng `FOR UPDATE SKIP LOCKED`, lỗi tạm thời thì thử lại sau 1, 5 và 30 phút. Mỗi thư được gửi ít nhất một lần: server chết đúng lúc vừa gửi xong thì thư có thể đến hai lần. Xem `api/internal/mail/worker.go`.

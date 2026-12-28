@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { GoogleButton } from "@/components/google-button";
-import { Button, FormError, Loading } from "@/components/ui";
+import { Button, FormError, Loading } from "@/components/common";
 import { api, messageOf, type InviteInfo } from "@/lib/api";
 import { useSubmit } from "@/lib/data";
 import { roleNames, timeLeft } from "@/lib/format";
@@ -48,7 +48,7 @@ function Invite() {
         <form onSubmit={form.onSubmit} className="grid gap-3">
           <FormError>{form.message}</FormError>
           <Button type="submit" pending={form.pending} className="min-h-10">Tham gia nhóm</Button>
-          <p className="text-muted">Đang đăng nhập bằng <span className="break-words">{data.signedInAs}</span>.</p>
+          <p className="text-muted-foreground">Đang đăng nhập bằng <span className="break-words">{data.signedInAs}</span>.</p>
           {!data.email && <GoogleButton next={next}>Dùng tài khoản khác</GoogleButton>}
         </form>
       ) : (
