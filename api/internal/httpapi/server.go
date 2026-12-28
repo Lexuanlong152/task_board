@@ -9,25 +9,22 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"taskboard/api/internal/config"
-	"taskboard/api/internal/mail"
 	"taskboard/api/internal/store"
 )
 
 type Server struct {
-	cfg    config.Config
-	store  *store.Store
-	mail   mail.Sender
-	logins *limiter
-	resets *limiter
+	cfg     config.Config
+	store   *store.Store
+	google  *google
+	invites *limiter
 }
 
-func New(cfg config.Config, st *store.Store, sender mail.Sender) *Server {
+func New(cfg config.Config, st *store.Store) *Server {
 	return &Server{
-		cfg:    cfg,
-		store:  st,
-		mail:   sender,
-		logins: newLimiter(10, 15*time.Minute),
-		resets: newLimiter(3, 15*time.Minute),
+		cfg:     cfg,
+		store:   st,
+		google:  &google{cfg: cfg},
+		invites: newLimiter(30, time.Hour),
 	}
 }
 
@@ -47,11 +44,11 @@ func (s *Server) Handler() (http.Handler, error) {
 
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-		r.Post("/auth/register", handle(s.register))
-		r.Post("/auth/login", handle(s.login))
+		r.Get("/auth/google", s.googleLogin)
+		r.Get("/auth/google/callback", s.googleCallback)
 		r.Post("/auth/logout", handle(s.logout))
-		r.Post("/auth/forgot-password", handle(s.forgotPassword))
-		r.Post("/auth/reset-password", handle(s.resetPassword))
+
+		r.Post("/invites/lookup", handle(s.lookupInvite))
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireUser)
@@ -64,7 +61,14 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Get("/workspaces", handle(s.listWorkspaces))
 			r.Post("/workspaces", handle(s.createWorkspace))
 			r.Get("/workspaces/{id}", handle(s.getWorkspace))
+			r.Delete("/workspaces/{id}", handle(s.deleteWorkspace))
 			r.Post("/workspaces/{id}/boards", handle(s.createBoard))
+			r.Get("/workspaces/{id}/invites", handle(s.listInvites))
+			r.Post("/workspaces/{id}/invites", handle(s.createInvite))
+			r.Delete("/workspaces/{id}/invites/{inviteId}", handle(s.deleteInvite))
+			r.Patch("/workspaces/{id}/members/{userId}", handle(s.updateMember))
+			r.Delete("/workspaces/{id}/members/{userId}", handle(s.removeMember))
+			r.Post("/invites/accept", handle(s.acceptInvite))
 
 			r.Get("/boards/{id}", handle(s.getBoard))
 			r.Patch("/boards/{id}", handle(s.updateBoard))

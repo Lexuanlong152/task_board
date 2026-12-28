@@ -124,6 +124,41 @@ export function NameDialog({ title, label, initial = "", action, max, onSave, on
   );
 }
 
+export function Select({ label, error, children, ...props }: ComponentProps<"select"> & { label: string; error?: string }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="font-medium">{label}</label>
+      <select {...props} id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-note` : undefined} className={inputStyle}>{children}</select>
+      {error && <p id={`${id}-note`} className="text-danger">{error}</p>}
+    </div>
+  );
+}
+
+/** Hỏi lại trước thao tác khó hoàn tác. `typed` bắt người dùng gõ lại tên, dành cho việc xóa hẳn. */
+export function ConfirmDialog({ title, action, typed, onConfirm, onClose, children }: {
+  title: string; action: string; typed?: string; onConfirm: () => Promise<unknown>; onClose: () => void; children: ReactNode;
+}) {
+  const [text, setText] = useState("");
+  const form = useSubmit(async () => {
+    await onConfirm();
+    onClose();
+  });
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form onSubmit={form.onSubmit} className="grid gap-4">
+        <div>{children}</div>
+        {typed && <Field label={`Gõ "${typed}" để xác nhận`} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />}
+        <FormError>{form.message}</FormError>
+        <div className="flex justify-end gap-2">
+          <Button look="secondary" onClick={onClose}>Hủy</Button>
+          <Button type="submit" pending={form.pending} disabled={!!typed && text.trim() !== typed} className="bg-danger!">{action}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function Menu({ trigger, children }: { trigger: ReactNode; children: ReactNode }) {
   return (
     <DropdownMenu.Root>

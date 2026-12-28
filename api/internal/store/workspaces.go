@@ -64,7 +64,7 @@ func (s *Store) Members(ctx context.Context, workspaceID string) ([]MemberRow, e
 		JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $1 ORDER BY m.joined_at, u.name`, workspaceID)
 }
 
-// AddMember dùng cho dữ liệu mẫu; luồng mời thành viên thuộc giai đoạn 2.
+// AddMember thêm thẳng thành viên, dùng cho dữ liệu mẫu và test. Người dùng thật đi qua AcceptInvite.
 func (s *Store) AddMember(ctx context.Context, workspaceID, userID string, role authz.Role) error {
 	_, err := s.pool.Exec(ctx, `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)`, workspaceID, userID, role)
 	return err

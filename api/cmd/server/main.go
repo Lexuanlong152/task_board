@@ -12,6 +12,7 @@ import (
 
 	"taskboard/api/internal/config"
 	"taskboard/api/internal/database"
+	"taskboard/api/internal/fakegoogle"
 	"taskboard/api/internal/httpapi"
 	"taskboard/api/internal/mail"
 	"taskboard/api/internal/store"
@@ -28,19 +29,33 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
+	st := store.New(pool)
+	if cfg.UsesFakeGoogle() {
+		slog.Warn("chưa có GOOGLE_CLIENT_ID, đăng nhập qua Google giả (go run ./cmd/fakegoogle)")
+	} else if err := st.UnlinkGoogle(ctx, fakegoogle.SubjectPrefix); err != nil {
+		return err
+	}
 
-	sender := mail.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}
-	handler, err := httpapi.New(cfg, store.New(pool), sender).Handler()
+	handler, err := httpapi.New(cfg, st).Handler()
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+
+	worker := mail.Worker{Store: st, Sender: mail.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}}
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+	go func() { defer close(workerDone); worker.Run(workerCtx) }()
+	defer func() { stopWorker(); <-workerDone }() // trước khi đóng kết nối database
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()

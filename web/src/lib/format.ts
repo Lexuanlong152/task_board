@@ -1,10 +1,17 @@
-import type { Priority, Role } from "./api";
+import type { EmailStatus, Priority, Role } from "./api";
 
 export const roleNames: Record<Role, string> = {
   owner: "Chủ nhóm",
   admin: "Quản trị",
   member: "Thành viên",
   viewer: "Người xem",
+};
+
+export const emailStatusNames: Record<EmailStatus, string> = {
+  pending: "Đang gửi email",
+  retrying: "Chưa gửi được email, sẽ tự thử lại",
+  sent: "Đã gửi email",
+  failed: "Không gửi được email",
 };
 
 export const priorityNames: Record<Priority, string> = {
@@ -25,6 +32,12 @@ export const labelColors: Record<string, { name: string; chip: string; dot: stri
   purple: { name: "Tím", chip: "bg-purple-100 text-purple-900", dot: "bg-purple-500" },
   pink: { name: "Hồng", chip: "bg-pink-100 text-pink-900", dot: "bg-pink-500" },
 };
+
+/** Thời gian còn lại, làm tròn lên để không bao giờ báo "còn 0 ngày". */
+export function timeLeft(until: string, now = Date.now()) {
+  const hours = Math.max(1, Math.ceil((Date.parse(until) - now) / 3_600_000));
+  return hours < 24 ? `còn ${hours} giờ` : `còn ${Math.ceil(hours / 24)} ngày`;
+}
 
 /** Hạn chót là ngày lịch không có múi giờ, nên so sánh theo ngày ở máy người dùng. */
 export function dueInfo(date: string, done: boolean, now = new Date()) {

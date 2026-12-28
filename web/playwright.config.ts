@@ -11,7 +11,12 @@ export default defineConfig({
   use: { baseURL: process.env.BASE_URL ?? "http://localhost:3000", locale: "vi-VN", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
-    { command: "go run ./cmd/seed && go run ./cmd/server", cwd: "../api", url: "http://127.0.0.1:8090/api/health", reuseExistingServer: true, timeout: 240_000 },
+    { command: "go run ./cmd/fakegoogle", cwd: "../api", url: "http://127.0.0.1:8091/keys", reuseExistingServer: true, timeout: 240_000 },
+    {
+      command: "go run ./cmd/seed && go run ./cmd/server", cwd: "../api", url: "http://127.0.0.1:8090/api/health", reuseExistingServer: true, timeout: 240_000,
+      // Luôn dùng Google giả và Mailpit, kể cả khi api/.env có khóa thật.
+      env: { GOOGLE_CLIENT_ID: "", SMTP_ADDR: "", SMTP_USER: "", SMTP_PASSWORD: "", MAIL_FROM: "" },
+    },
     // CI kiểm tra đúng bản production sẽ được deploy.
     { command: process.env.CI ? "npm run build && npm run start" : "npm run dev", url: "http://localhost:3000/login", reuseExistingServer: true, timeout: 240_000 },
   ],

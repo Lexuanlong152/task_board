@@ -1,26 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-
-const password = "mat-khau-dai";
-const newEmail = () => `e2e-${crypto.randomUUID()}@test.local`;
-
-async function register(page: Page, email = newEmail()) {
-  await page.goto("/register");
-  await page.getByLabel("Tên của bạn").fill("Vũ Minh Khoa");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(password);
-  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-  await expect(page.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
-  return email;
-}
+import { newEmail, pickAccount, post, signIn } from "./helpers";
 
 /** Tạo bảng qua API cho nhanh; phần tạo bằng giao diện có test riêng. */
 async function newBoard(page: Page, cards: string[] = []) {
-  await register(page);
-  const post = async (path: string, data: object) => (await page.request.post(`/api${path}`, { data })).json();
-  const ws = await post("/workspaces", { name: "Nhóm thử" });
-  const board = await post(`/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
+  await signIn(page);
+  const ws = await post(page, "/workspaces", { name: "Nhóm thử" });
+  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
   const detail = await (await page.request.get(`/api/boards/${board.id}`)).json();
-  for (const title of cards) await post(`/columns/${detail.columns[0].id}/cards`, { title });
+  for (const title of cards) await post(page, `/columns/${detail.columns[0].id}/cards`, { title });
   await page.goto(`/boards/${board.id}`);
   await expect(column(page, "Cần làm")).toBeVisible();
 }
@@ -45,43 +32,27 @@ async function drag(page: Page, from: Locator, to: Locator, at: "top" | "bottom"
 
 const saved = (page: Page, part: string) => page.waitForResponse((r) => r.url().includes(part) && r.request().method() !== "GET" && r.ok());
 
-test("tài khoản: báo lỗi, đăng xuất, quay lại trang cũ, quên mật khẩu", async ({ page, request }) => {
-  await page.goto("/register");
-  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-  await expect(page.getByText("Nhập một địa chỉ email hợp lệ.")).toBeVisible();
+test("đăng nhập Google: hủy, quay lại trang cũ, đăng xuất", async ({ page }) => {
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
+  await page.getByRole("link", { name: "Đăng nhập bằng Google" }).click();
+  await page.getByRole("button", { name: "Hủy" }).click();
+  await expect(page.getByText("Bạn đã hủy đăng nhập.")).toBeVisible();
 
-  const email = await register(page);
+  await page.getByRole("link", { name: "Đăng nhập bằng Google" }).click();
+  await pickAccount(page, newEmail(), "Người Mới");
+  await expect(page.getByRole("heading", { name: "Hồ sơ" })).toBeVisible();
+  await expect(page.getByLabel("Tên", { exact: true })).toHaveValue("Người Mới");
+
   await page.getByRole("button", { name: "Tài khoản" }).click();
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.goto("/profile");
-  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
-
-  await page.getByRole("link", { name: "Quên mật khẩu?" }).click();
-  await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Gửi link" }).click();
-  await expect(page.getByRole("status")).toContainText(email);
-  let link = "";
-  await expect(async () => {
-    const found = await (await request.get(`http://127.0.0.1:8026/api/v1/search?query=to:${email}`)).json();
-    const mail = await (await request.get(`http://127.0.0.1:8026/api/v1/message/${found.messages[0].ID}`)).json();
-    link = mail.Text.match(/https?:\/\/\S+token=\S+/)[0];
-  }).toPass();
-  await page.goto(link);
-  await page.getByLabel("Mật khẩu mới").fill("mat-khau-moi");
-  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+  await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
-
-  await page.goto("/login?next=/profile");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill("mat-khau-moi");
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("heading", { name: "Hồ sơ" })).toBeVisible();
 });
 
 test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
-  await register(page);
+  await signIn(page);
   await page.goto("/profile");
   await page.getByLabel("Tên", { exact: true }).fill("Tên Mới");
   await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
@@ -98,7 +69,7 @@ test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
 });
 
 test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", async ({ page }) => {
-  await register(page);
+  await signIn(page);
   await page.getByRole("button", { name: "Tạo nhóm" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tạo nhóm" }).click();
   await expect(page.getByText("Nhập tên nhóm, tối đa 80 ký tự.")).toBeVisible();
@@ -283,10 +254,7 @@ test("hai người sửa cùng thẻ: khác trường thì gộp, trùng trườ
 });
 
 test("người xem không sửa được gì", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill("dung@demo.local");
-  await page.getByLabel("Mật khẩu").fill("taskboard123");
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await signIn(page, "dung@demo.local");
   await page.getByRole("link", { name: /Nhóm Sản phẩm/ }).click();
   await expect(page.getByRole("button", { name: "Tạo bảng" })).toHaveCount(0);
   await page.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
