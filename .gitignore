@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env
+.env.local
+api/uploads/
+api/bin/
+web/test-results/
+web/playwright-report/

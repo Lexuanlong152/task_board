@@ -1,0 +1,127 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type SubmitEvent } from "react";
+import { toast } from "sonner";
+import {
+  api, ApiError, CardConflict, messageOf, patchCard,
+  type Archived, type Board, type Card, type CardPatch, type User, type Workspace, type WorkspaceDetail,
+} from "./api";
+import { moveCard, placeAfter, type Place } from "./order";
+
+export const keys = {
+  me: ["me"],
+  workspaces: ["workspaces"],
+  workspace: (id: string) => ["workspace", id],
+  board: (id: string) => ["board", id],
+  archived: (id: string) => ["board", id, "archived"],
+};
+
+export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<User>("GET", "/me"), staleTime: Infinity });
+export const useWorkspaces = () => useQuery({ queryKey: keys.workspaces, queryFn: () => api<Workspace[]>("GET", "/workspaces") });
+export const useWorkspace = (id: string) =>
+  useQuery({ queryKey: keys.workspace(id), queryFn: () => api<WorkspaceDetail>("GET", `/workspaces/${id}`) });
+export const useBoard = (id: string) => useQuery({ queryKey: keys.board(id), queryFn: () => api<Board>("GET", `/boards/${id}`) });
+export const useArchived = (id: string) =>
+  useQuery({ queryKey: keys.archived(id), queryFn: () => api<Archived>("GET", `/boards/${id}/archived`) });
+
+/** Gửi biểu mẫu: lấy giá trị theo tên ô, giữ lỗi từng ô do server trả về. */
+export function useSubmit(send: (values: Record<string, string>) => Promise<unknown>) {
+  const [error, setError] = useState<ApiError | null>(null);
+  const [pending, setPending] = useState(false);
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([k, v]) => [k, String(v)]));
+    setPending(true);
+    setError(null);
+    try {
+      await send(values);
+    } catch (e) {
+      setError(e instanceof ApiError ? e : new ApiError(0, "unknown", messageOf(e)));
+    } finally {
+      setPending(false);
+    }
+  }
+  return { onSubmit, pending, fields: error?.fields ?? {}, message: error && !Object.keys(error.fields).length ? error.message : null };
+}
+
+/**
+ * Mọi thay đổi trên một bảng. Giao diện đổi ngay, còn yêu cầu được gửi lần lượt (scope) để
+ * server nhận đúng thứ tự thao tác. Khi server báo lỗi, `undo` trả giao diện về như cũ.
+ */
+export function useBoardActions(boardId: string, onConflict: (c: CardConflict) => void) {
+  const client = useQueryClient();
+  const key = keys.board(boardId);
+  const edit = (change: (board: Board) => Board) => client.setQueryData<Board>(key, (old) => old && change(old));
+  const editCard = (id: string, change: Partial<Card>) =>
+    edit((b) => ({ ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, ...change } : c)) }));
+
+  type Job = { send: () => Promise<unknown>; undo?: (error: unknown) => void; quiet?: boolean };
+  const { mutateAsync } = useMutation({
+    mutationKey: ["write", boardId],
+    scope: { id: `board-${boardId}` },
+    mutationFn: (job: Job) => job.send(),
+    onError: (error, job) => {
+      job.undo?.(error);
+      if (error instanceof CardConflict) onConflict(error);
+      else if (!job.quiet) toast.error(messageOf(error));
+    },
+    onSettled: () => {
+      // Chỉ tải lại sau thay đổi cuối cùng, tránh dữ liệu cũ đè lên thao tác đang chờ gửi.
+      if (client.isMutating({ mutationKey: ["write", boardId] }) === 1) return client.invalidateQueries({ queryKey: key });
+    },
+  });
+
+  /** Trả về true nếu server đã nhận; lỗi đã được báo cho người dùng ở onError. */
+  async function run(job: Job, optimistic?: () => void) {
+    if (optimistic) {
+      void client.cancelQueries({ queryKey: key, exact: true });
+      optimistic();
+    }
+    return mutateAsync(job).then(() => true, () => false);
+  }
+
+  return {
+    moveCard: (id: string, from: Place, to: Place) =>
+      run(
+        {
+          send: () => api("POST", `/cards/${id}/move`, to),
+          undo: () => edit((b) => ({ ...b, cards: moveCard(b.cards, id, from) })),
+        },
+        () => edit((b) => ({ ...b, cards: moveCard(b.cards, id, to) })),
+      ),
+    moveColumn: (id: string, from: string | null, to: string | null) => {
+      const place = (afterId: string | null) =>
+        edit((b) => {
+          const column = b.columns.find((c) => c.id === id);
+          return column ? { ...b, columns: placeAfter(b.columns, column, afterId) } : b;
+        });
+      return run({ send: () => api("POST", `/columns/${id}/move`, { afterId: to }), undo: () => place(from) }, () => place(to));
+    },
+    saveCard: (base: Card, patch: CardPatch) =>
+      run(
+        {
+          send: () => patchCard(base, patch),
+          undo: (error) => {
+            const source = error instanceof CardConflict ? error.current : base;
+            editCard(base.id, Object.fromEntries(Object.keys(patch).map((k) => [k, source[k as keyof CardPatch]])));
+          },
+        },
+        () => editCard(base.id, patch),
+      ),
+    archiveCard: (id: string) => {
+      const before = client.getQueryData<Board>(key)?.cards;
+      return run(
+        { send: () => api("POST", `/cards/${id}/archive`), undo: () => before && edit((b) => ({ ...b, cards: before })) },
+        () => edit((b) => ({ ...b, cards: b.cards.filter((c) => c.id !== id) })),
+      );
+    },
+    send: (method: string, path: string, body?: unknown) => run({ send: () => api(method, path, body) }),
+    /** Dùng trong biểu mẫu: lỗi được ném ra để hiển thị cạnh ô nhập. */
+    submit: <T>(method: string, path: string, body?: unknown) =>
+      mutateAsync({ send: () => api<T>(method, path, body), quiet: true }) as Promise<T>,
+  };
+}
+
+export type BoardActions = ReturnType<typeof useBoardActions>;
