@@ -46,6 +46,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 		r.Get("/auth/google", s.googleLogin)
 		r.Get("/auth/google/callback", s.googleCallback)
+		r.Post("/auth/refresh", handle(s.refresh))
 		r.Post("/auth/logout", handle(s.logout))
 
 		r.Post("/invites/lookup", handle(s.lookupInvite))

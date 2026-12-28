@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -122,15 +121,15 @@ func (s *Server) lookupInvite(w http.ResponseWriter, r *http.Request) error {
 		SignedInAs *string `json:"signedInAs"`
 		IsMember   bool    `json:"isMember"`
 	}{InviteInfo: info}
-	user, err := s.sessionUser(r)
-	switch {
-	case err == nil:
+	if _, err := r.Cookie(accessCookie); err == nil {
+		user, err := s.sessionUser(r) // phiên hết hạn thì trả lỗi để giao diện làm mới rồi hỏi lại
+		if err != nil {
+			return err
+		}
 		out.SignedInAs = &user.Email
 		if out.IsMember, err = s.store.IsMember(r.Context(), info.WorkspaceID, user.ID); err != nil {
 			return err
 		}
-	case !errors.Is(err, store.ErrNotFound):
-		return err
 	}
 	return writeJSON(w, http.StatusOK, out)
 }

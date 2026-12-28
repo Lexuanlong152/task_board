@@ -24,7 +24,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   if (!me.data) {
-    const leaving = me.error instanceof ApiError && me.error.code === "unauthorized";
+    const leaving = me.error instanceof ApiError && me.error.status === 401;
     return me.error && !leaving ? <LoadError error={me.error} retry={me.refetch} /> : <Loading />;
   }
   return (

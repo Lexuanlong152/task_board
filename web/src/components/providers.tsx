@@ -6,7 +6,7 @@ import { Toaster } from "sonner";
 import { ApiError } from "@/lib/api";
 
 function toLogin(error: unknown) {
-  if (error instanceof ApiError && error.code === "unauthorized" && window.location.pathname !== "/login") {
+  if (error instanceof ApiError && error.status === 401 && window.location.pathname !== "/login") {
     const next = window.location.pathname + window.location.search;
     window.location.assign(next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`);
   }
