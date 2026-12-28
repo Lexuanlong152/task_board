@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useArchived, type BoardActions } from "@/lib/data";
-import { Button, Dialog, Loading, LoadError } from "../ui";
+import { Button, Dialog, Loading, LoadError } from "../common";
 
 export function ArchivedDialog({ boardId, canEdit, actions, onClose }: { boardId: string; canEdit: boolean; actions: BoardActions; onClose: () => void }) {
   const { data, error, refetch } = useArchived(boardId);
@@ -10,7 +10,7 @@ export function ArchivedDialog({ boardId, canEdit, actions, onClose }: { boardId
     <li key={id} className="flex items-center justify-between gap-4 py-2.5">
       <div className="min-w-0">
         <p className="break-words">{name}</p>
-        <p className="text-muted">{note}</p>
+        <p className="text-muted-foreground">{note}</p>
       </div>
       {canEdit && action}
     </li>
@@ -19,7 +19,7 @@ export function ArchivedDialog({ boardId, canEdit, actions, onClose }: { boardId
     <Dialog title="Đã lưu trữ" onClose={onClose}>
       {!data ? (error ? <LoadError error={error} retry={refetch} /> : <Loading />) : (
         <div className="grid gap-5">
-          {data.columns.length + data.cards.length === 0 && <p className="text-muted">Chưa có cột hay thẻ nào được lưu trữ.</p>}
+          {data.columns.length + data.cards.length === 0 && <p className="text-muted-foreground">Chưa có cột hay thẻ nào được lưu trữ.</p>}
           {data.columns.length > 0 && (
             <section>
               <h3 className="font-semibold">Cột</h3>

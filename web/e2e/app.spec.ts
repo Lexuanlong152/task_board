@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { newEmail, pickAccount, post, signIn } from "./helpers";
+import { choose, newEmail, pickAccount, post, signIn } from "./helpers";
 
 /** Tạo bảng qua API cho nhanh; phần tạo bằng giao diện có test riêng. */
 async function newBoard(page: Page, cards: string[] = []) {
@@ -129,9 +129,13 @@ test("sửa mọi trường của thẻ, tải lại vẫn còn", async ({ page 
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tiêu đề").fill("Việc mới");
   await dialog.getByLabel("Tiêu đề").press("Enter");
-  await dialog.getByLabel("Người phụ trách").selectOption({ label: "Vũ Minh Khoa" });
-  await dialog.getByLabel("Mức ưu tiên").selectOption("urgent");
-  await dialog.getByLabel("Hạn chót").fill("2020-01-15");
+  await choose(dialog.getByLabel("Người phụ trách"), "Vũ Minh Khoa");
+  await choose(dialog.getByLabel("Mức ưu tiên"), "Khẩn cấp");
+  await dialog.getByRole("button", { name: "Hạn chót: Chưa đặt" }).click();
+  await page.getByLabel("Chọn năm").selectOption("2020");
+  await page.getByLabel("Chọn tháng").selectOption({ label: "Tháng 1" });
+  await page.getByRole("button", { name: /ngày 15 tháng 01 năm 2020/ }).click();
+  await expect(dialog.getByRole("button", { name: "Hạn chót: 15/01/2020" })).toBeVisible();
   await dialog.getByRole("button", { name: "Nhãn" }).click();
   await page.getByRole("button", { name: "Tạo nhãn mới" }).click();
   await page.getByRole("textbox", { name: "Tên nhãn" }).fill("Lỗi");
@@ -151,10 +155,10 @@ test("sửa mọi trường của thẻ, tải lại vẫn còn", async ({ page 
   await expect(tile).toContainText("Khẩn cấp");
   await tile.click();
   await expect(dialog.getByLabel("Mô tả")).toHaveValue("Dòng một\nDòng hai");
-  await expect(dialog.getByLabel("Người phụ trách").locator("option:checked")).toHaveText("Vũ Minh Khoa");
+  await expect(dialog.getByLabel("Người phụ trách")).toHaveText("Vũ Minh Khoa");
 
   // Vào cột hoàn thành thì không còn bị tính trễ hạn.
-  await dialog.getByLabel("Cột").selectOption({ label: "Xong" });
+  await choose(dialog.getByLabel("Cột"), "Xong");
   await page.goBack();
   await expect(dialog).toBeHidden();
   await expect(column(page, "Xong").locator("[data-card]")).toContainText("15/1/2020");
@@ -235,7 +239,7 @@ test("hai người sửa cùng thẻ: khác trường thì gộp, trùng trườ
   await dialog.getByLabel("Mô tả").fill("Của tôi");
   expect((await other({ version: 1, priority: "high" })).ok()).toBe(true);
   await dialog.getByLabel("Tiêu đề").click(); // rời ô mô tả để lưu
-  await expect(dialog.getByLabel("Mức ưu tiên")).toHaveValue("high");
+  await expect(dialog.getByLabel("Mức ưu tiên")).toHaveText("Cao");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
 
   await dialog.getByLabel("Mô tả").fill("Của tôi, lần hai");

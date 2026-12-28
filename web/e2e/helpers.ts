@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 export const newEmail = () => `e2e-${crypto.randomUUID()}@test.local`;
 
@@ -8,6 +8,12 @@ export async function pickAccount(page: Page, email: string, name = "") {
   await page.getByLabel("Email khác").fill(email);
   await page.getByLabel("Tên").fill(name);
   await page.getByRole("button", { name: "Tiếp tục" }).click();
+}
+
+/** Chọn một mục trong ô chọn của shadcn/ui. */
+export async function choose(field: Locator, option: string) {
+  await field.click();
+  await field.page().getByRole("option", { name: option }).click();
 }
 
 export async function signIn(page: Page, email = newEmail(), name = "Vũ Minh Khoa") {

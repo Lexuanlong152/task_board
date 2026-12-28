@@ -1,16 +1,19 @@
 "use client";
 
 import clsx from "clsx";
-import { LoaderCircle, X } from "lucide-react";
+import { CloseCircle, Status } from "iconsax-reactjs";
 import { Dialog as RadixDialog, DropdownMenu } from "radix-ui";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { messageOf, type User } from "@/lib/api";
 import { useSubmit } from "@/lib/data";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 const buttonStyles = {
   primary: "bg-brand text-white hover:bg-brand-dark",
   secondary: "border border-line bg-surface hover:bg-canvas",
-  ghost: "text-muted hover:bg-ink/8 hover:text-ink",
+  ghost: "text-muted-foreground hover:bg-ink/8 hover:text-ink",
   danger: "text-danger hover:bg-danger/10",
 };
 
@@ -22,7 +25,7 @@ export function Button({ look = "primary", pending, className, children, ...prop
       disabled={props.disabled || pending}
       className={clsx("inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-3 font-medium transition-colors disabled:opacity-60", buttonStyles[look], className)}
     >
-      {pending && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+      {pending && <Status aria-hidden className="size-4 animate-spin" />}
       {children}
     </button>
   );
@@ -35,22 +38,19 @@ export function IconButton({ label, className, ...props }: ComponentProps<"butto
       aria-label={label}
       title={label}
       {...props}
-      className={clsx("inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-ink/8 hover:text-ink", className)}
+      className={clsx("inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-ink/8 hover:text-ink", className)}
     />
   );
 }
-
-export const inputStyle =
-  "min-h-10 w-full rounded-md border border-line bg-surface px-3 text-base outline-offset-0 placeholder:text-muted aria-invalid:border-danger sm:text-sm";
 
 export function Field({ label, error, hint, ...props }: ComponentProps<"input"> & { label: string; error?: string; hint?: string }) {
   const id = useId();
   const note = error ?? hint;
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="font-medium">{label}</label>
-      <input {...props} id={id} aria-invalid={!!error} aria-describedby={note ? `${id}-note` : undefined} className={inputStyle} />
-      {note && <p id={`${id}-note`} className={error ? "text-danger" : "text-muted"}>{note}</p>}
+      <Label htmlFor={id}>{label}</Label>
+      <Input {...props} id={id} aria-invalid={!!error} aria-describedby={note ? `${id}-note` : undefined} />
+      {note && <p id={`${id}-note`} className={error ? "text-danger" : "text-muted-foreground"}>{note}</p>}
     </div>
   );
 }
@@ -92,7 +92,7 @@ export function Dialog({ title, onClose, wide, hideTitle, children }: { title: s
             <RadixDialog.Title className={hideTitle ? "sr-only" : "mb-4 pr-10 text-lg font-semibold"}>{title}</RadixDialog.Title>
             {children}
             <RadixDialog.Close asChild>
-              <IconButton label="Đóng" className="absolute top-3.5 right-3.5"><X className="size-5" /></IconButton>
+              <IconButton label="Đóng" className="absolute top-3.5 right-3.5"><CloseCircle className="size-5" /></IconButton>
             </RadixDialog.Close>
           </RadixDialog.Content>
         </RadixDialog.Overlay>
@@ -124,12 +124,26 @@ export function NameDialog({ title, label, initial = "", action, max, onSave, on
   );
 }
 
-export function Select({ label, error, children, ...props }: ComponentProps<"select"> & { label: string; error?: string }) {
+export type Option = { value: string; label: string };
+
+/** Ô chọn một giá trị. Có `name` thì gửi được cùng biểu mẫu như <select>. */
+export function Choice({ id, options, error, ...props }: ComponentProps<typeof Select> & { id: string; options: Option[]; error?: string }) {
+  return (
+    <Select {...props}>
+      <SelectTrigger id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-note` : undefined} className="w-full"><SelectValue /></SelectTrigger>
+      <SelectContent position="popper" className="max-w-[calc(100vw-1.5rem)]">
+        {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export function SelectField({ label, error, options, ...props }: { label: string; name: string; error?: string; options: Option[]; defaultValue?: string }) {
   const id = useId();
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="font-medium">{label}</label>
-      <select {...props} id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-note` : undefined} className={inputStyle}>{children}</select>
+      <Label htmlFor={id}>{label}</Label>
+      <Choice defaultValue={options[0].value} {...props} id={id} options={options} error={error} />
       {error && <p id={`${id}-note`} className="text-danger">{error}</p>}
     </div>
   );
@@ -186,8 +200,8 @@ export function MenuItem({ icon, danger, ...props }: ComponentProps<typeof Dropd
 
 export function Loading() {
   return (
-    <div role="status" className="flex items-center gap-2 p-8 text-muted">
-      <LoaderCircle aria-hidden className="size-4 animate-spin" /> Đang tải…
+    <div role="status" className="flex items-center gap-2 p-8 text-muted-foreground">
+      <Status aria-hidden className="size-4 animate-spin" /> Đang tải…
     </div>
   );
 }

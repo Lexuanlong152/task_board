@@ -3,12 +3,13 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { Archive, ArrowLeft, ArrowRight, CircleCheck, Ellipsis, GripVertical, Pencil, Plus } from "lucide-react";
+import { Add, ArchiveBox, ArrowLeft, ArrowRight, Edit2, Menu as GripIcon, More, TickCircle } from "iconsax-reactjs";
 import { useRef, useState } from "react";
 import type { Board, Card, Column } from "@/lib/api";
 import { useSubmit, type BoardActions } from "@/lib/data";
 import { afterIdOf } from "@/lib/order";
-import { Button, FormError, IconButton, inputStyle, Menu, MenuItem, NameDialog } from "../ui";
+import { Button, FormError, IconButton, Menu, MenuItem, NameDialog } from "../common";
+import { Textarea } from "../ui/textarea";
 import { SortableCard } from "./card-tile";
 
 type Props = { column: Column; cards: Card[]; board: Board; canEdit: boolean; actions: BoardActions; onOpenCard: (id: string) => void };
@@ -42,24 +43,24 @@ export function BoardColumn({ column, cards, board, canEdit, actions, onOpenCard
             {...attributes}
             aria-label={`Kéo cột ${column.name}`}
             aria-roledescription="cột kéo được"
-            className="-ml-1.5 cursor-grab! rounded p-0.5 text-muted hover:text-ink"
+            className="-ml-1.5 cursor-grab! rounded p-0.5 text-muted-foreground hover:text-ink"
           >
-            <GripVertical aria-hidden className="size-4" />
+            <GripIcon aria-hidden className="size-4" />
           </button>
         )}
         <h2 className="min-w-0 truncate font-semibold" title={column.name}>{column.name}</h2>
-        {column.isDone && <CircleCheck role="img" aria-label="Cột hoàn thành" className="size-4 shrink-0 text-brand" />}
-        <span className="ml-1 text-muted">{cards.length}</span>
+        {column.isDone && <TickCircle role="img" aria-label="Cột hoàn thành" className="size-4 shrink-0 text-brand" />}
+        <span className="ml-1 text-muted-foreground">{cards.length}</span>
         {canEdit && (
           <div className="ml-auto">
-            <Menu trigger={<IconButton label={`Tùy chọn cột ${column.name}`}><Ellipsis className="size-4.5" /></IconButton>}>
-              <MenuItem icon={<Pencil />} onSelect={() => setRenaming(true)}>Đổi tên</MenuItem>
-              <MenuItem icon={<CircleCheck />} onSelect={() => actions.send("PATCH", `/columns/${column.id}`, { done: !column.isDone })}>
+            <Menu trigger={<IconButton label={`Tùy chọn cột ${column.name}`}><More className="size-4.5" /></IconButton>}>
+              <MenuItem icon={<Edit2 />} onSelect={() => setRenaming(true)}>Đổi tên</MenuItem>
+              <MenuItem icon={<TickCircle />} onSelect={() => actions.send("PATCH", `/columns/${column.id}`, { done: !column.isDone })}>
                 {column.isDone ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu là cột hoàn thành"}
               </MenuItem>
               <MenuItem icon={<ArrowLeft />} disabled={index <= 0} onSelect={moveLeft}>Chuyển sang trái</MenuItem>
               <MenuItem icon={<ArrowRight />} disabled={index >= board.columns.length - 1} onSelect={moveRight}>Chuyển sang phải</MenuItem>
-              <MenuItem icon={<Archive />} onSelect={() => actions.send("PATCH", `/columns/${column.id}`, { archived: true })}>Lưu trữ cột</MenuItem>
+              <MenuItem icon={<ArchiveBox />} onSelect={() => actions.send("PATCH", `/columns/${column.id}`, { archived: true })}>Lưu trữ cột</MenuItem>
             </Menu>
           </div>
         )}
@@ -93,7 +94,7 @@ function AddCard({ column, actions }: { column: Column; actions: BoardActions })
     }
   });
   if (!open) {
-    return <Button look="ghost" onClick={() => setOpen(true)} className="w-full justify-start!"><Plus aria-hidden className="size-4" /> Thêm thẻ</Button>;
+    return <Button look="ghost" onClick={() => setOpen(true)} className="w-full justify-start!"><Add aria-hidden className="size-4" /> Thêm thẻ</Button>;
   }
   return (
     <form
@@ -108,7 +109,7 @@ function AddCard({ column, actions }: { column: Column; actions: BoardActions })
         }
       }}
     >
-      <textarea ref={input} name="title" aria-label={`Tiêu đề thẻ mới trong cột ${column.name}`} placeholder="Tiêu đề thẻ" rows={2} maxLength={200} autoFocus className={`${inputStyle} resize-none py-2`} />
+      <Textarea ref={input} name="title" aria-label={`Tiêu đề thẻ mới trong cột ${column.name}`} placeholder="Tiêu đề thẻ" rows={2} maxLength={200} autoFocus className="resize-none" />
       <FormError>{form.message ?? form.fields.title}</FormError>
       <div className="flex gap-2">
         <Button type="submit" pending={form.pending}>Thêm thẻ</Button>

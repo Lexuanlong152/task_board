@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mailLink, newEmail, pickAccount, post, signIn } from "./helpers";
+import { choose as pick, mailLink, newEmail, pickAccount, post, signIn } from "./helpers";
 
 async function newWorkspace(page: Page) {
   const email = await signIn(page, newEmail(), "Chủ Nhóm");
@@ -21,7 +21,7 @@ async function choose(page: Page, name: string, item: string) {
 async function makeLink(page: Page, role: string) {
   await page.getByRole("button", { name: "Mời", exact: true }).click();
   await page.getByRole("tab", { name: "Tạo link" }).click();
-  await page.getByLabel("Vai trò").selectOption(role);
+  await pick(page.getByLabel("Vai trò"), role);
   await page.getByRole("button", { name: "Tạo link" }).click();
   const url = new URL(await page.getByLabel("Link mời").inputValue());
   await page.keyboard.press("Escape");
@@ -82,7 +82,7 @@ test("email mời gửi không được: hiện lỗi và gửi lại", async ({
 
 test("link mời: tài khoản có sẵn vào nhóm, thu hồi link, rời nhóm", async ({ page, browser }) => {
   await newWorkspace(page);
-  const link = await makeLink(page, "viewer");
+  const link = await makeLink(page, "Người xem");
   await expect(members(page)).toContainText("Link mời");
 
   const guest = await (await browser.newContext()).newPage();
