@@ -51,6 +51,35 @@ test("đăng nhập Google: hủy, quay lại trang cũ, đăng xuất", async (
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test("access token hết hạn: tự làm mới ở nhiều tab, hết cả hai thì về trang đăng nhập", async ({ page, context }) => {
+  await newBoard(page, ["A"]);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(card(other, "A")).toBeVisible();
+  const expire = (name: string, path: string) => context.addCookies([{ name, value: "het-han", domain: "localhost", path, httpOnly: true, sameSite: "Lax" }]);
+  let refreshes = 0;
+  context.on("request", (r) => { if (r.url().endsWith("/auth/refresh")) refreshes++; });
+
+  await expire("session", "/");
+  await Promise.all([page.reload(), other.reload()]);
+  await expect(card(page, "A")).toBeVisible();
+  await expect(card(other, "A")).toBeVisible();
+  expect(refreshes).toBeGreaterThan(0);
+
+  // Đang sửa dở mà hết hạn thì thay đổi vẫn được lưu.
+  await expire("session", "/");
+  await card(page, "A").click();
+  await choose(page.getByRole("dialog").getByLabel("Mức ưu tiên"), "Cao");
+  await expect(card(page, "A")).toContainText("Cao");
+  await other.reload();
+  await expect(card(other, "A")).toContainText("Cao");
+
+  await expire("session", "/");
+  await expire("refresh", "/api/auth");
+  await page.reload();
+  await expect(page).toHaveURL(/\/login\?next=/);
+});
+
 test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
   await signIn(page);
   await page.goto("/profile");

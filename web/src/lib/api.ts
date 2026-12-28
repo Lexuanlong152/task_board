@@ -59,7 +59,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -75,6 +75,46 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   if (res.ok && data !== null) return data as T;
   const e = data?.error;
   throw new ApiError(res.status, e?.code ?? "internal", e?.message ?? "Máy chủ chưa phản hồi. Hãy thử lại sau ít phút.", e?.fields, e?.current);
+}
+
+const refreshedAt = "refreshedAt";
+let refreshing: Promise<void> | null = null;
+
+/** Xin cặp token mới, trừ khi yêu cầu hay tab khác vừa xin xong sau thời điểm `since`. */
+async function renew(since: number) {
+  if (Number(localStorage.getItem(refreshedAt)) >= since) return;
+  try {
+    await send("POST", "/auth/refresh");
+    localStorage.setItem(refreshedAt, String(Date.now()));
+  } catch (error) {
+    // Hết hạn hẳn: server đã xóa cookie, lần gửi lại sẽ nhận "unauthorized" và về trang đăng nhập.
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  }
+}
+
+/** Mỗi refresh token chỉ dùng được một lần, nên các yêu cầu và các tab phải lần lượt, không cùng làm mới. */
+function refresh(since: number) {
+  const run = async () => {
+    // navigator.locks chỉ có trên https và localhost; thiếu nó thì vẫn đúng trong từng tab.
+    if (navigator.locks) await navigator.locks.request("refresh", () => renew(since));
+    else await renew(since);
+  };
+  refreshing ??= run().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+/** Gọi API. Access token chỉ sống 15 phút; hết hạn thì tự làm mới rồi gửi lại, người dùng không thấy gì. */
+export async function api<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+  const since = Date.now();
+  try {
+    return await send<T>(method, path, body);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== "session_expired") throw error;
+  }
+  await refresh(since);
+  return send<T>(method, path, body);
 }
 
 export const messageOf = (error: unknown) =>

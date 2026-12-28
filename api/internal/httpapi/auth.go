@@ -26,8 +26,9 @@ import (
 )
 
 const (
-	sessionCookie = "session"
-	sessionTTL    = 30 * 24 * time.Hour
+	accessCookie  = "session"
+	refreshCookie = "refresh"
+	refreshPath   = "/api/auth" // chỉ gửi khi làm mới hoặc đăng xuất, nên ít bị lộ hơn access token
 
 	loginCookie = "google_login"
 	loginPath   = "/api/auth/google"
@@ -38,12 +39,16 @@ type userKey struct{}
 
 func currentUser(r *http.Request) store.User { return r.Context().Value(userKey{}).(store.User) }
 
+var (
+	errUnauthorized = apiError{status: 401, Code: "unauthorized", Message: "Bạn cần đăng nhập."}
+	// errSessionExpired báo cho giao diện biết nên gọi /auth/refresh rồi thử lại.
+	errSessionExpired = apiError{status: 401, Code: "session_expired", Message: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại."}
+)
+
 func (s *Server) requireUser(next http.Handler) http.Handler {
 	return handle(func(w http.ResponseWriter, r *http.Request) error {
 		user, err := s.sessionUser(r)
-		if errors.Is(err, store.ErrNotFound) {
-			return apiError{status: 401, Code: "unauthorized", Message: "Bạn cần đăng nhập."}
-		} else if err != nil {
+		if err != nil {
 			return err
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
@@ -51,13 +56,17 @@ func (s *Server) requireUser(next http.Handler) http.Handler {
 	})
 }
 
-// sessionUser trả về ErrNotFound khi chưa đăng nhập hoặc phiên đã hết hạn.
+// sessionUser trả về errUnauthorized khi không có cookie, errSessionExpired khi cookie không còn dùng được.
 func (s *Server) sessionUser(r *http.Request) (store.User, error) {
-	cookie, err := r.Cookie(sessionCookie)
+	cookie, err := r.Cookie(accessCookie)
 	if err != nil {
-		return store.User{}, store.ErrNotFound
+		return store.User{}, errUnauthorized
 	}
-	return s.store.UserBySession(r.Context(), hashToken(cookie.Value))
+	user, err := s.store.UserBySession(r.Context(), hashToken(cookie.Value))
+	if errors.Is(err, store.ErrNotFound) {
+		return user, errSessionExpired
+	}
+	return user, err
 }
 
 func hashToken(token string) []byte {
@@ -65,13 +74,44 @@ func hashToken(token string) []byte {
 	return sum[:]
 }
 
+type tokenPair struct{ access, refresh string }
+
+func newTokens() tokenPair { return tokenPair{rand.Text(), rand.Text()} }
+
+func (t tokenPair) hashes() store.SessionTokens {
+	return store.SessionTokens{Access: hashToken(t.access), Refresh: hashToken(t.refresh)}
+}
+
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID string) error {
-	token := rand.Text()
-	if err := s.store.CreateSession(r.Context(), userID, hashToken(token), time.Now().Add(sessionTTL)); err != nil {
+	tokens := newTokens()
+	if err := s.store.CreateSession(r.Context(), userID, tokens.hashes()); err != nil {
 		return err
 	}
-	s.setCookie(w, sessionCookie, "/", token, sessionTTL)
+	s.setTokens(w, tokens, store.SessionIdleTTL)
 	return nil
+}
+
+// setTokens cho cookie access sống lâu hơn token trong đó, để server phân biệt được "hết hạn, hãy làm
+// mới" với "chưa đăng nhập". Hạn thật của token nằm ở database.
+func (s *Server) setTokens(w http.ResponseWriter, t tokenPair, ttl time.Duration) {
+	s.setCookie(w, accessCookie, "/", t.access, ttl)
+	s.setCookie(w, refreshCookie, refreshPath, t.refresh, ttl)
+}
+
+func (s *Server) refresh(w http.ResponseWriter, r *http.Request) error {
+	cookie, err := r.Cookie(refreshCookie)
+	if err == nil {
+		tokens := newTokens()
+		if err = s.store.RefreshSession(r.Context(), hashToken(cookie.Value), tokens.hashes()); err == nil {
+			s.setTokens(w, tokens, store.SessionIdleTTL)
+			return noContent(w)
+		}
+	}
+	if !errors.Is(err, http.ErrNoCookie) && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	s.setTokens(w, tokenPair{}, -time.Second)
+	return errUnauthorized
 }
 
 // setCookie với ttl âm sẽ xóa cookie.
@@ -247,11 +287,16 @@ func (s *Server) backToLogin(w http.ResponseWriter, r *http.Request, code, next 
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
-	if cookie, err := r.Cookie(sessionCookie); err == nil {
-		if err := s.store.DeleteSession(r.Context(), hashToken(cookie.Value)); err != nil {
-			return err
-		}
+	var tokens store.SessionTokens
+	if cookie, err := r.Cookie(accessCookie); err == nil {
+		tokens.Access = hashToken(cookie.Value)
 	}
-	s.setCookie(w, sessionCookie, "/", "", -time.Second)
+	if cookie, err := r.Cookie(refreshCookie); err == nil {
+		tokens.Refresh = hashToken(cookie.Value)
+	}
+	if err := s.store.DeleteSession(r.Context(), tokens); err != nil {
+		return err
+	}
+	s.setTokens(w, tokenPair{}, -time.Second)
 	return noContent(w)
 }
