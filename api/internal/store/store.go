@@ -24,6 +24,7 @@ var (
 	ErrInviteEmail    = errors.New("invite was sent to another email")
 	ErrAlreadyMember  = errors.New("already a workspace member")
 	ErrLastOwner      = errors.New("workspace needs at least one owner")
+	ErrTooManyFiles   = errors.New("card has too many attachments")
 	ErrForbidden      = errors.New("role does not allow this action")
 )
 
@@ -93,6 +94,10 @@ const (
 	Column    Resource = "column"
 	CardRes   Resource = "card"
 	LabelRes  Resource = "label"
+
+	ChecklistRes  Resource = "checklist item"
+	CommentRes    Resource = "comment"
+	AttachmentRes Resource = "attachment"
 )
 
 const boardAccess = `SELECT b.workspace_id, b.id::text, m.role, b.archived_at IS NOT NULL
@@ -104,6 +109,10 @@ var accessQueries = map[Resource]string{
 	Column:    boardAccess + `JOIN board_columns x ON x.board_id = b.id WHERE x.id = $1`,
 	CardRes:   boardAccess + `JOIN cards x ON x.board_id = b.id WHERE x.id = $1`,
 	LabelRes:  boardAccess + `JOIN labels x ON x.board_id = b.id WHERE x.id = $1`,
+
+	ChecklistRes:  boardAccess + `JOIN cards c ON c.board_id = b.id JOIN checklist_items x ON x.card_id = c.id WHERE x.id = $1`,
+	CommentRes:    boardAccess + `JOIN cards c ON c.board_id = b.id JOIN comments x ON x.card_id = c.id WHERE x.id = $1`,
+	AttachmentRes: boardAccess + `JOIN cards c ON c.board_id = b.id JOIN attachments x ON x.card_id = c.id WHERE x.id = $1`,
 }
 
 // Access trả về ErrNotFound cả khi tài nguyên tồn tại nhưng người dùng không thuộc nhóm,

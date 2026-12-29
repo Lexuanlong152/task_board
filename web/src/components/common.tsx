@@ -81,6 +81,10 @@ export function Dialog({ title, onClose, wide, hideTitle, children }: { title: s
         <RadixDialog.Overlay className="fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto bg-brand-dark/50 p-3 sm:p-10">
           <RadixDialog.Content
             aria-describedby={undefined}
+            onEscapeKeyDown={(e) => {
+              // Đang chọn người trong danh sách nhắc tên thì Esc chỉ đóng danh sách đó.
+              if (document.activeElement?.matches('textarea[aria-expanded="true"]')) e.preventDefault();
+            }}
             onOpenAutoFocus={(e) => {
               if (!hideTitle) return;
               // Mở để xem thì chưa vào ô nhập nào, tránh bật bàn phím trên điện thoại.

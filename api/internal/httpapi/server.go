@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"taskboard/api/internal/config"
+	"taskboard/api/internal/files"
 	"taskboard/api/internal/realtime"
 	"taskboard/api/internal/store"
 )
@@ -19,15 +20,19 @@ type Server struct {
 	hub     *realtime.Hub
 	google  *google
 	invites *limiter
+	uploads *limiter
+	files   files.Files
 }
 
-func New(cfg config.Config, st *store.Store, hub *realtime.Hub) *Server {
+func New(cfg config.Config, st *store.Store, hub *realtime.Hub, fs files.Files) *Server {
 	return &Server{
 		cfg:     cfg,
 		store:   st,
 		hub:     hub,
 		google:  &google{cfg: cfg},
 		invites: newLimiter(30, time.Hour),
+		uploads: newLimiter(200, time.Hour),
+		files:   fs,
 	}
 }
 
@@ -92,6 +97,20 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Post("/cards/{id}/move", handle(s.moveCard))
 			r.Post("/cards/{id}/archive", handle(s.archiveCard(true)))
 			r.Post("/cards/{id}/restore", handle(s.archiveCard(false)))
+			r.Get("/cards/{id}/details", handle(s.getCardDetails))
+			r.Post("/cards/{id}/checklist", handle(s.createChecklistItem))
+			r.Post("/cards/{id}/comments", handle(s.createComment))
+			r.Post("/cards/{id}/attachments", handle(s.uploadAttachment))
+
+			r.Patch("/checklist/{id}", handle(s.updateChecklistItem))
+			r.Delete("/checklist/{id}", handle(s.deleteChecklistItem))
+			r.Patch("/comments/{id}", handle(s.updateComment))
+			r.Delete("/comments/{id}", handle(s.deleteComment))
+			r.Get("/attachments/{id}", handle(s.getAttachment))
+			r.Delete("/attachments/{id}", handle(s.deleteAttachment))
+
+			r.Get("/notifications", handle(s.listNotifications))
+			r.Post("/notifications/read", handle(s.readNotifications))
 		})
 	})
 	return r, nil

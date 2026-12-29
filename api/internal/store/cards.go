@@ -22,11 +22,20 @@ type Card struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	LabelIDs    []string  `json:"labelIds"`
+
+	ChecklistDone   int `json:"checklistDone"`
+	ChecklistTotal  int `json:"checklistTotal"`
+	CommentCount    int `json:"commentCount"`
+	AttachmentCount int `json:"attachmentCount"`
 }
 
 const cardSelect = `SELECT c.id, c.board_id, c.column_id, c.title, c.description, c.assignee_id::text,
 		to_char(c.due_date, 'YYYY-MM-DD'), c.priority, c.position, c.version, c.created_at, c.updated_at,
-		ARRAY(SELECT l.label_id::text FROM card_labels l WHERE l.card_id = c.id ORDER BY 1)
+		ARRAY(SELECT l.label_id::text FROM card_labels l WHERE l.card_id = c.id ORDER BY 1),
+		(SELECT count(*) FROM checklist_items i WHERE i.card_id = c.id AND i.done),
+		(SELECT count(*) FROM checklist_items i WHERE i.card_id = c.id),
+		(SELECT count(*) FROM comments m WHERE m.card_id = c.id),
+		(SELECT count(*) FROM attachments a WHERE a.card_id = c.id)
 	FROM cards c `
 
 func (s *Store) Cards(ctx context.Context, boardID string) ([]Card, error) {
@@ -109,7 +118,7 @@ func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string,
 			return ConflictError{Current: card}
 		}
 
-		changed := []string{}
+		changed, assignee := []string{}, card.AssigneeID
 		if p.Title != nil {
 			card.Title = *p.Title
 			changed = append(changed, "title")
@@ -153,6 +162,9 @@ func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string,
 		if _, err := tx.Exec(ctx, `UPDATE cards SET title = $2, description = $3, assignee_id = $4, due_date = $5::text::date,
 			priority = $6, version = version + 1, updated_at = now() WHERE id = $1`,
 			id, card.Title, card.Description, card.AssigneeID, card.DueDate, card.Priority); err != nil {
+			return err
+		}
+		if err := notifyAssignee(ctx, tx, id, actorID, assignee, card.AssigneeID); err != nil {
 			return err
 		}
 		if err := logActivity(ctx, tx, card.BoardID, &id, actorID, "card.updated", map[string]any{"fields": changed}); err != nil {

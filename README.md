@@ -72,19 +72,22 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 - **Lời mời** qua email dùng một lần và chỉ đúng địa chỉ đó nhận được; link mời dùng chung tới khi hết hạn hoặc bị thu hồi. Người mời mất quyền thì lời mời họ tạo cũng mất hiệu lực. Xem `api/internal/store/members.go`.
 - **Email** nằm trong hàng đợi ở bảng `email_jobs`, được tạo cùng giao dịch với lời mời nên không thể có lời mời mà mất thư. Worker chạy trong API nhận thư bằng `FOR UPDATE SKIP LOCKED`, lỗi tạm thời thì thử lại sau 1, 5 và 30 phút. Mỗi thư được gửi ít nhất một lần: server chết đúng lúc vừa gửi xong thì thư có thể đến hai lần. Xem `api/internal/mail/worker.go`.
 - **Đăng nhập** qua Google bằng OAuth, có PKCE, `state` và `nonce`; ứng dụng không giữ mật khẩu. Người dùng được nhận diện bằng mã tài khoản Google, không phải email. Phiên gồm hai token trong cookie httpOnly: access sống 15 phút, refresh dùng một lần rồi đổi cái mới (bỏ không 7 ngày hoặc quá 30 ngày thì phải đăng nhập lại). Refresh token cũ bị dùng lại thì cả phiên bị khóa. Database chỉ lưu hash của token. Riêng token mời qua email nằm trong thư chờ gửi, và bị xóa khi thư gửi xong hoặc bị bỏ. Xem `api/internal/httpapi/auth.go`.
+- **Checklist, bình luận, file đính kèm** chỉ được tải khi mở thẻ; bảng chỉ mang số lượng. Người được nhắc lưu bằng mã (`<@id>`) nên đổi tên thì bình luận cũ vẫn đúng. Xem `api/internal/store/details.go` và `web/src/lib/mentions.ts`.
+- **File** nằm trong `UPLOAD_DIR`, tối đa 20 MB mỗi file. Chỉ ảnh được hiện trong trình duyệt, loại file đoán từ nội dung; mọi thứ khác chỉ tải về, vì một file HTML mở trên cùng tên miền có thể chạy mã bằng phiên của người xem. Đĩa không nằm trong giao dịch, nên file cần xóa hoặc đang tải lên dở được ghi vào bảng `file_trash` rồi dọn sau. Xem `api/internal/files/files.go`.
+- **Thông báo** được tạo cùng giao dịch với việc giao thẻ hay nhắc tên. Thẻ chưa xong được nhắc một lần, từ 8 giờ sáng ngày trước hạn chót. Sau 2 phút chưa đọc thì các thông báo được gộp vào một email; chỉ gửi cho người đã đăng nhập bằng Google, và tắt được trong hồ sơ. Xem `api/internal/notify/notify.go`.
 - **Lịch sử** thay đổi đã được ghi vào bảng `activity_logs`, chưa có màn hình xem.
 
 ## Cấu hình
 
-API đọc biến môi trường hoặc tệp `api/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADDR`, `DATABASE_URL`, `APP_URL`, `UPLOAD_DIR`, `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` (mặc định trong `api/internal/config/config.go`). Web đọc `API_URL` lúc build. Khi `APP_URL` là `https://`, cookie chỉ gửi qua HTTPS và API từ chối chạy nếu thiếu khóa Google.
+API đọc biến môi trường hoặc tệp `api/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADDR`, `DATABASE_URL`, `APP_URL`, `UPLOAD_DIR`, `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `TIMEZONE` (mặc định trong `api/internal/config/config.go`). Web đọc `API_URL` lúc build. Khi `APP_URL` là `https://`, cookie chỉ gửi qua HTTPS và API từ chối chạy nếu thiếu khóa Google.
 
 ## Lộ trình
 
 - [x] **Giai đoạn 1**: tài khoản, nhóm, bảng, cột, thẻ, kéo thả
-- [ ] **Giai đoạn 2**
+- [x] **Giai đoạn 2**
   - [x] mời thành viên, đổi vai trò, xóa nhóm
   - [x] hàng đợi gửi email, tự thử lại
   - [x] thời gian thực và người đang online
-  - [ ] checklist, bình luận, @nhắc tên, đính kèm file
-  - [ ] thông báo
+  - [x] checklist, bình luận, @nhắc tên, đính kèm file
+  - [x] thông báo khi được giao thẻ, được nhắc tên, sắp tới hạn
 - [ ] **Giai đoạn 3**: tìm kiếm và lọc, lịch sử hoạt động, lịch, thống kê

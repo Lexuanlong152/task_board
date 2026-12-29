@@ -22,7 +22,8 @@ const (
 )
 
 type liveMessage struct {
-	Type string   `json:"type"`          // changed: hãy tải lại bảng; viewers: danh sách người đang xem; ping
+	// changed: hãy tải lại bảng; viewers: danh sách người đang xem; notifications: hãy tải lại thông báo; ping
+	Type string   `json:"type"`
 	IDs  []string `json:"ids,omitempty"` // chỉ có ở viewers
 }
 
@@ -52,7 +53,7 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) error {
 			slog.Error("remove viewer", "error", err)
 		}
 	}()
-	sub := s.hub.Join(boardID, access.WorkspaceID)
+	sub := s.hub.Join(boardID, access.WorkspaceID, currentUser(r).ID)
 	defer s.hub.Leave(sub)
 
 	// WebSocket không bị chặn khác nguồn như fetch, nên phải tự kiểm tra Origin: nếu không, trang lạ
@@ -96,6 +97,9 @@ func (s *Server) serveLive(ctx context.Context, ws *websocket.Conn, sub *realtim
 				if send(liveMessage{Type: "viewers", IDs: ids}) != nil {
 					return
 				}
+			}
+			if sigs.Notifications && send(liveMessage{Type: "notifications"}) != nil {
+				return
 			}
 			if sigs.Changed {
 				if send(liveMessage{Type: "changed"}) != nil {

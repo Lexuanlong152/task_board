@@ -39,6 +39,26 @@ export function timeLeft(until: string, now = Date.now()) {
   return hours < 24 ? `còn ${hours} giờ` : `còn ${Math.ceil(hours / 24)} ngày`;
 }
 
+const relative = new Intl.RelativeTimeFormat("vi", { numeric: "auto" });
+
+/** "5 phút trước"; quá một tuần thì ghi ngày. */
+export function timeAgo(at: string, now = Date.now()) {
+  const minutes = Math.floor((now - Date.parse(at)) / 60_000);
+  if (minutes < 1) return "Vừa xong";
+  if (minutes < 60) return relative.format(-minutes, "minute");
+  if (minutes < 24 * 60) return relative.format(-Math.floor(minutes / 60), "hour");
+  if (minutes < 7 * 24 * 60) return relative.format(-Math.floor(minutes / 1440), "day");
+  return new Date(at).toLocaleDateString("vi-VN");
+}
+
+export const fullTime = (at: string) => new Date(at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" });
+
+export function fileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, "KB"] : [bytes / 1024 / 1024, "MB"];
+  return `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${unit}`;
+}
+
 /** Hạn chót là ngày lịch không có múi giờ, nên so sánh theo ngày ở máy người dùng. */
 export function dueInfo(date: string, done: boolean, now = new Date()) {
   const [y, m, d] = date.split("-").map(Number);

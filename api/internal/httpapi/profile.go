@@ -36,34 +36,50 @@ type userDTO struct {
 }
 
 func newUserDTO(u store.User) userDTO {
-	dto := userDTO{ID: u.ID, Email: u.Email, Name: u.Name}
-	if u.AvatarFile != nil {
-		url := "/api/avatars/" + *u.AvatarFile
-		dto.AvatarURL = &url
-	}
-	return dto
+	return userDTO{ID: u.ID, Email: u.Email, Name: u.Name, AvatarURL: avatarURL(u.AvatarFile)}
 }
 
+func avatarURL(file *string) *string {
+	if file == nil {
+		return nil
+	}
+	url := "/api/avatars/" + *file
+	return &url
+}
+
+// meDTO có thêm các lựa chọn riêng mà thành viên khác không được thấy.
+type meDTO struct {
+	userDTO
+	EmailNotifications bool `json:"emailNotifications"`
+}
+
+func newMeDTO(u store.User) meDTO { return meDTO{newUserDTO(u), u.EmailNotifications} }
+
 func (s *Server) me(w http.ResponseWriter, r *http.Request) error {
-	return writeJSON(w, http.StatusOK, newUserDTO(currentUser(r)))
+	return writeJSON(w, http.StatusOK, newMeDTO(currentUser(r)))
 }
 
 func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) error {
-	in, err := readJSON[struct{ Name string }](w, r)
+	in, err := readJSON[struct {
+		Name               *string
+		EmailNotifications *bool
+	}](w, r)
 	if err != nil {
 		return err
 	}
-	in.Name = strings.TrimSpace(in.Name)
 	c := checks{}
-	c.length("name", in.Name, 1, 80, "Nhập tên của bạn, tối đa 80 ký tự.")
+	if in.Name != nil {
+		*in.Name = strings.TrimSpace(*in.Name)
+		c.length("name", *in.Name, 1, 80, "Nhập tên của bạn, tối đa 80 ký tự.")
+	}
 	if err := c.err(); err != nil {
 		return err
 	}
-	user, err := s.store.RenameUser(r.Context(), currentUser(r).ID, in.Name)
+	user, err := s.store.UpdateUser(r.Context(), currentUser(r).ID, in.Name, in.EmailNotifications)
 	if err != nil {
 		return err
 	}
-	return writeJSON(w, http.StatusOK, newUserDTO(user))
+	return writeJSON(w, http.StatusOK, newMeDTO(user))
 }
 
 func (s *Server) uploadAvatar(w http.ResponseWriter, r *http.Request) error {
@@ -100,7 +116,7 @@ func (s *Server) changeAvatar(w http.ResponseWriter, r *http.Request, name *stri
 			slog.Warn("remove old avatar", "error", err)
 		}
 	}
-	return writeJSON(w, http.StatusOK, newUserDTO(user))
+	return writeJSON(w, http.StatusOK, newMeDTO(user))
 }
 
 func (s *Server) avatarDir() string { return filepath.Join(s.cfg.UploadDir, "avatars") }

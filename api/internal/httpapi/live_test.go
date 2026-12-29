@@ -76,12 +76,17 @@ func (l liveConn) viewers(want ...string) {
 
 func (l liveConn) changed(what string) {
 	l.Helper()
+	l.wait("changed", what)
+}
+
+func (l liveConn) wait(kind, what string) {
+	l.Helper()
 	for {
 		m, err := l.read(5 * time.Second)
 		if err != nil {
 			l.Fatalf("%s: không nhận được tín hiệu: %v", what, err)
 		}
-		if m.Type == "changed" {
+		if m.Type == kind {
 			return
 		}
 	}
@@ -266,7 +271,7 @@ func TestLiveAcrossServers(t *testing.T) {
 	_, board := owner.newBoard()
 
 	hub := realtime.NewHub(e.store)
-	handler, err := New(config.Config{AppURL: appURL}, e.store, hub).Handler()
+	handler, err := New(config.Config{AppURL: appURL}, e.store, hub, e.files).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}

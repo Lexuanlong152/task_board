@@ -2,6 +2,9 @@ export type Role = "owner" | "admin" | "member" | "viewer";
 export type Priority = "none" | "low" | "medium" | "high" | "urgent";
 
 export type User = { id: string; email: string; name: string; avatarUrl: string | null };
+/** Tài khoản của chính mình, có thêm các lựa chọn riêng. */
+export type Me = User & { emailNotifications: boolean };
+export type Person = Omit<User, "email">;
 export type Member = User & { role: Role };
 export type Workspace = { id: string; name: string; role: Role; memberCount: number; boardCount: number };
 export type BoardSummary = { id: string; name: string; archivedAt: string | null; cardCount: number };
@@ -31,7 +34,27 @@ export type Card = {
   createdAt: string;
   updatedAt: string;
   labelIds: string[];
+  checklistDone: number;
+  checklistTotal: number;
+  commentCount: number;
+  attachmentCount: number;
 };
+export type ChecklistItem = { id: string; text: string; done: boolean };
+/** Trong `body`, người được nhắc là <@mã>; xem lib/mentions.ts. */
+export type Comment = { id: string; authorId: string | null; body: string; createdAt: string; editedAt: string | null };
+export type Attachment = { id: string; name: string; size: number; imageType: string | null; uploaderId: string | null; createdAt: string };
+export type CardDetails = {
+  checklist: ChecklistItem[];
+  comments: Comment[];
+  attachments: Attachment[];
+  /** Những người xuất hiện trong bình luận và file, kể cả người đã rời nhóm. */
+  people: Person[];
+};
+export type Notification = {
+  id: string; kind: "assigned" | "mentioned" | "due_soon"; actorName: string | null;
+  boardId: string; boardName: string; cardId: string; cardTitle: string; dueDate: string | null; createdAt: string; readAt: string | null;
+};
+export type Notifications = { items: Notification[]; unread: number };
 export type Board = {
   board: { id: string; workspaceId: string; workspaceName: string; name: string; archivedAt: string | null };
   role: Role;

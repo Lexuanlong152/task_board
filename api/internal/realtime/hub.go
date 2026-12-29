@@ -26,14 +26,14 @@ type Hub struct {
 // Sub là phần hub nhìn thấy của một kết nối. Tín hiệu là cờ chứ không phải hàng đợi: nhiều thay đổi dồn
 // dập gộp làm một, nên kết nối chậm không làm nghẽn hub hay tốn thêm bộ nhớ.
 type Sub struct {
-	board, workspace string
-	wake             chan struct{}
+	board, workspace, user string
+	wake                   chan struct{}
 
 	mu   sync.Mutex
 	sigs Signals
 }
 
-type Signals struct{ Changed, Viewers bool }
+type Signals struct{ Changed, Viewers, Notifications bool }
 
 func NewHub(source Source) *Hub {
 	return &Hub{source: source, stopped: make(chan struct{}), subs: map[*Sub]struct{}{}}
@@ -43,8 +43,8 @@ func NewHub(source Source) *Hub {
 func (h *Hub) Stopped() <-chan struct{} { return h.stopped }
 
 // Join phải được gọi trước khi báo cho trình duyệt là đã kết nối, để không sót thay đổi nào ở giữa.
-func (h *Hub) Join(board, workspace string) *Sub {
-	s := &Sub{board: board, workspace: workspace, wake: make(chan struct{}, 1)}
+func (h *Hub) Join(board, workspace, user string) *Sub {
+	s := &Sub{board: board, workspace: workspace, user: user, wake: make(chan struct{}, 1)}
 	h.open.Add(1)
 	h.mu.Lock()
 	h.subs[s] = struct{}{}
@@ -74,6 +74,7 @@ func (s *Sub) Signal(add Signals) {
 	s.mu.Lock()
 	s.sigs.Changed = s.sigs.Changed || add.Changed
 	s.sigs.Viewers = s.sigs.Viewers || add.Viewers
+	s.sigs.Notifications = s.sigs.Notifications || add.Notifications
 	s.mu.Unlock()
 	select {
 	case s.wake <- struct{}{}:
@@ -97,6 +98,8 @@ func (h *Hub) changed(kind, id string) {
 		h.signal(Signals{Changed: true}, func(s *Sub) bool { return s.board == id })
 	case "workspace":
 		h.signal(Signals{Changed: true}, func(s *Sub) bool { return s.workspace == id })
+	case "user":
+		h.signal(Signals{Notifications: true}, func(s *Sub) bool { return s.user == id })
 	case "viewers":
 		h.signal(Signals{Viewers: true}, func(s *Sub) bool { return s.board == id })
 	}
@@ -118,7 +121,9 @@ func (h *Hub) Run(ctx context.Context) {
 			}
 		}
 	}()
-	everything := func() { h.signal(Signals{Changed: true, Viewers: true}, func(*Sub) bool { return true }) }
+	everything := func() {
+		h.signal(Signals{Changed: true, Viewers: true, Notifications: true}, func(*Sub) bool { return true })
+	}
 	for ctx.Err() == nil {
 		err := h.source.Listen(ctx, everything, h.changed)
 		if ctx.Err() == nil {

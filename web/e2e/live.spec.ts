@@ -1,29 +1,9 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { choose, post, signIn } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { choose, post, twoPeople, viewers } from "./helpers";
 
 const column = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const titles = (page: Page, name: string) => column(page, name).locator("[data-card] p");
 const card = (page: Page, title: string) => page.locator("[data-card]", { hasText: title });
-const viewers = (page: Page) => page.getByRole("list", { name: "Đang cùng xem" }).getByRole("img");
-
-/** Hai người ở hai trình duyệt riêng cùng mở một bảng có sẵn các thẻ. */
-async function twoPeople(page: Page, browser: Browser, cards: string[], prepare?: (guest: Page) => Promise<void>) {
-  await signIn(page, undefined, "Chủ Nhóm");
-  const ws = await post(page, "/workspaces", { name: "Nhóm thử" });
-  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
-  const detail = await (await page.request.get(`/api/boards/${board.id}`)).json();
-  for (const title of cards) await post(page, `/columns/${detail.columns[0].id}/cards`, { title });
-  const { url } = await post(page, `/workspaces/${ws.id}/invites`, { role: "member", days: 1 });
-
-  const guest = await (await browser.newContext()).newPage();
-  await signIn(guest, undefined, "Khách Mời");
-  await post(guest, "/invites/accept", { token: new URL(url).searchParams.get("token") });
-  await prepare?.(guest);
-  await Promise.all([page.goto(`/boards/${board.id}`), guest.goto(`/boards/${board.id}`)]);
-  await expect(viewers(page)).toHaveAccessibleName("Khách Mời");
-  await expect(viewers(guest)).toHaveAccessibleName("Chủ Nhóm");
-  return { guest, ws: ws.id as string, columns: detail.columns as { id: string; name: string }[] };
-}
 
 async function hold(page: Page, title: string) {
   const box = (await card(page, title).boundingBox())!;

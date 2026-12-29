@@ -10,6 +10,7 @@ import { Button, Choice, Dialog } from "../common";
 import { DatePicker } from "../date-picker";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
+import { CardDetailsSections } from "./card-details";
 import { LabelChip } from "./card-tile";
 import { LabelPicker } from "./label-picker";
 
@@ -66,8 +67,8 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
         onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
         className="-ml-2 min-h-0 w-[calc(100%-2.5rem)] resize-none border-transparent bg-transparent px-2 py-1 text-xl leading-snug font-semibold shadow-none hover:bg-canvas read-only:hover:bg-transparent md:text-xl"
       />
-      <div className="mt-4 grid gap-6 sm:grid-cols-[1fr_14rem]">
-        <div className="grid content-start gap-5">
+      <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="grid grid-cols-1 content-start gap-5">
           <div>
             <p className="mb-1.5 font-medium">Nhãn</p>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -89,6 +90,7 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
               />
             )}
           </Labelled>
+          <CardDetailsSections card={card} board={board} canEdit={canEdit} actions={actions} />
         </div>
         <div className="grid content-start gap-4">
           <Labelled label="Cột">

@@ -3,7 +3,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { type Icon, ArrowDown2, ArrowUp2, Calendar, Danger, Minus, TextalignLeft } from "iconsax-reactjs";
+import { type Icon, ArrowDown2, ArrowUp2, Calendar, Danger, Message, Minus, Paperclip2, TaskSquare, TextalignLeft } from "iconsax-reactjs";
 import type { Board, Card, Priority } from "@/lib/api";
 import { dueInfo, labelColors, priorityNames } from "@/lib/format";
 import { Avatar } from "../common";
@@ -26,24 +26,36 @@ export function CardFace({ card, board, lifted }: { card: Card; board: Board; li
   const done = !!board.columns.find((c) => c.id === card.columnId)?.isDone;
   const due = card.dueDate ? dueInfo(card.dueDate, done) : null;
   const priority = card.priority === "none" ? null : priorityIcons[card.priority];
+  const counts = [
+    { Icon: TaskSquare, label: `Đã xong ${card.checklistDone} trên ${card.checklistTotal} việc`, show: card.checklistTotal > 0, text: `${card.checklistDone}/${card.checklistTotal}` },
+    { Icon: Message, label: `${card.commentCount} bình luận`, show: card.commentCount > 0, text: card.commentCount },
+    { Icon: Paperclip2, label: `${card.attachmentCount} file đính kèm`, show: card.attachmentCount > 0, text: card.attachmentCount },
+  ].filter((c) => c.show);
   return (
     <div className={clsx("grid gap-2 rounded-md bg-surface p-3", lifted ? "rotate-2 cursor-grabbing shadow-lift" : "shadow-card hover:ring-1 hover:ring-brand")}>
       {labels.length > 0 && <div className="flex flex-wrap gap-1">{labels.map((l) => <LabelChip key={l.id} {...l} />)}</div>}
       <p className="leading-snug break-words">{card.title}</p>
-      {(due || priority || assignee || card.description) && (
-        <div className="flex min-h-6 items-center gap-3 text-xs text-muted-foreground">
-          {due && (
-            <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap", due.tone === "late" && "font-semibold text-danger", due.tone === "soon" && "font-semibold text-amber-800")}>
-              <Calendar aria-hidden className="size-3.5" />{due.text}
-            </span>
-          )}
-          {priority && (
-            <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap", priority.color)}>
-              <priority.Icon aria-hidden className="size-3.5" />{priorityNames[card.priority]}
-            </span>
-          )}
-          {card.description && <TextalignLeft role="img" aria-label="Có mô tả" className="size-3.5" />}
-          {assignee && <span className="ml-auto"><Avatar user={assignee} className="size-6 text-[10px]" /></span>}
+      {(due || priority || assignee || card.description || counts.length > 0) && (
+        <div className="flex items-end gap-2 text-xs text-muted-foreground">
+          <div className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+            {due && (
+              <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap", due.tone === "late" && "font-semibold text-danger", due.tone === "soon" && "font-semibold text-amber-800")}>
+                <Calendar aria-hidden className="size-3.5" />{due.text}
+              </span>
+            )}
+            {priority && (
+              <span className={clsx("inline-flex items-center gap-1 whitespace-nowrap", priority.color)}>
+                <priority.Icon aria-hidden className="size-3.5" />{priorityNames[card.priority]}
+              </span>
+            )}
+            {card.description && <TextalignLeft role="img" aria-label="Có mô tả" className="size-3.5" />}
+            {counts.map(({ Icon, label, text }) => (
+              <span key={label} role="img" aria-label={label} title={label} className="inline-flex items-center gap-1 whitespace-nowrap">
+                <Icon aria-hidden className="size-3.5" />{text}
+              </span>
+            ))}
+          </div>
+          {assignee && <Avatar user={assignee} className="size-6 text-[10px]" />}
         </div>
       )}
     </div>

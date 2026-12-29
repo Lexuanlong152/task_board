@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "./api";
 import { keys } from "./data";
 
-type Message = { type: "changed" } | { type: "viewers"; ids: string[] } | { type: "ping" };
+type Message = { type: "changed" } | { type: "viewers"; ids: string[] } | { type: "notifications" } | { type: "ping" };
 
 /** Server báo sống mỗi 20 giây; im lâu hơn mức này nghĩa là đường truyền đã chết mà không báo lỗi. */
 const silenceLimit = 50_000;
@@ -63,12 +63,14 @@ export function useLiveBoard(boardId: string) {
         warn = undefined;
         setOffline(false);
         void sync(); // bù những thay đổi xảy ra trước khi kết nối
+        void client.invalidateQueries({ queryKey: keys.notifications });
       };
       ws.onmessage = (event) => {
         alive();
         const message = JSON.parse(event.data) as Message;
         if (message.type === "changed") void sync();
         else if (message.type === "viewers") setViewers(message.ids);
+        else if (message.type === "notifications") void client.invalidateQueries({ queryKey: keys.notifications });
       };
       ws.onclose = lost;
     }

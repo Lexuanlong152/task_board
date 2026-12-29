@@ -7,13 +7,14 @@ import (
 )
 
 type User struct {
-	ID         string
-	Email      string
-	Name       string
-	AvatarFile *string
+	ID                 string
+	Email              string
+	Name               string
+	AvatarFile         *string
+	EmailNotifications bool // nhận thông báo qua email
 }
 
-const userColumns = `u.id, u.email, u.name, u.avatar_file`
+const userColumns = `u.id, u.email, u.name, u.avatar_file, u.email_notifications`
 
 // CreateUser tạo tài khoản chưa nối với Google, dùng cho dữ liệu mẫu và test.
 func (s *Store) CreateUser(ctx context.Context, email, name string) (User, error) {
@@ -55,8 +56,10 @@ func (s *Store) UnlinkGoogle(ctx context.Context, prefix string) error {
 	return err
 }
 
-func (s *Store) RenameUser(ctx context.Context, userID, name string) (User, error) {
-	return one[User](ctx, s.pool, `UPDATE users u SET name = $2 WHERE u.id = $1 RETURNING `+userColumns, userID, name)
+// UpdateUser chỉ đổi các tham số khác nil.
+func (s *Store) UpdateUser(ctx context.Context, userID string, name *string, emailNotifications *bool) (User, error) {
+	return one[User](ctx, s.pool, `UPDATE users u SET name = coalesce($2, name), email_notifications = coalesce($3, email_notifications)
+		WHERE u.id = $1 RETURNING `+userColumns, userID, name, emailNotifications)
 }
 
 // SetAvatar đổi tệp ảnh (nil = gỡ ảnh) và trả về tên tệp cũ để dọn dẹp.

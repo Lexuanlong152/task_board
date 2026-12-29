@@ -13,22 +13,24 @@ const (
 type Action int
 
 const (
-	ViewBoard       Action = iota // xem bảng
-	EditCards                     // tạo, sửa, kéo thẻ; quản lý cột và nhãn trong bảng
-	Comment                       // bình luận
-	ManageBoards                  // tạo, đổi tên, lưu trữ bảng
-	ManageMembers                 // mời, xóa thành viên
-	ManageWorkspace               // đổi vai trò, xóa nhóm
+	ViewBoard        Action = iota // xem bảng
+	EditCards                      // tạo, sửa, kéo thẻ; quản lý cột và nhãn trong bảng
+	Comment                        // bình luận
+	ModerateComments               // xóa bình luận của người khác
+	ManageBoards                   // tạo, đổi tên, lưu trữ bảng
+	ManageMembers                  // mời, xóa thành viên
+	ManageWorkspace                // đổi vai trò, xóa nhóm
 )
 
 // minimum là vai trò thấp nhất được phép làm từng hành động.
 var minimum = map[Action]Role{
-	ViewBoard:       Viewer,
-	EditCards:       Member,
-	Comment:         Member,
-	ManageBoards:    Admin,
-	ManageMembers:   Admin,
-	ManageWorkspace: Owner,
+	ViewBoard:        Viewer,
+	EditCards:        Member,
+	Comment:          Member,
+	ModerateComments: Admin,
+	ManageBoards:     Admin,
+	ManageMembers:    Admin,
+	ManageWorkspace:  Owner,
 }
 
 var rank = map[Role]int{Viewer: 1, Member: 2, Admin: 3, Owner: 4}
