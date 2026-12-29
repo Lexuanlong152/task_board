@@ -100,11 +100,13 @@ func run(ctx context.Context) error {
 		{2, "Thiết kế cơ sở dữ liệu lịch hẹn", "", 0, -6, "medium", []string{"API"}},
 		{2, "Chọn cổng thanh toán", "", 0, noDue, "none", []string{"Nghiên cứu"}},
 	}
+	cardIDs := map[string]string{}
 	for _, c := range cards {
 		card, err := st.CreateCard(ctx, boardID, columns[c.column].ID, ids[0], c.title)
 		if err != nil {
 			return err
 		}
+		cardIDs[c.title] = card.ID
 		patch := store.CardPatch{Version: card.Version, Description: &c.description, Priority: &c.priority}
 		if c.assignee != nobody {
 			assignee := &ids[c.assignee]
@@ -121,6 +123,32 @@ func run(ctx context.Context) error {
 		}
 		patch.LabelIDs = &chosen
 		if _, err := st.UpdateCard(ctx, ws.ID, card.ID, ids[0], patch); err != nil {
+			return err
+		}
+	}
+
+	reminder := cardIDs["Gửi email nhắc lịch trước 24 giờ"]
+	for i, text := range []string{"Viết nội dung email", "Gửi thử tới Gmail và Outlook", "Thêm nút đổi lịch", "Thêm nút hủy lịch"} {
+		item, err := st.AddChecklistItem(ctx, boardID, reminder, ids[1], text)
+		if err != nil {
+			return err
+		}
+		if done := i < 2; done {
+			if err := st.UpdateChecklistItem(ctx, boardID, item.ID, ids[1], nil, &done); err != nil {
+				return err
+			}
+		}
+	}
+	clash := cardIDs["Trùng lịch khi hai khách đặt cùng một giờ"]
+	for _, c := range []struct {
+		author    int
+		mentioned []string
+		body      string
+	}{
+		{1, []string{ids[0]}, "<@" + ids[0] + "> lỗi do kiểm tra chỗ trống và lưu lịch hẹn là hai bước riêng. Mình sẽ thêm ràng buộc trong database."},
+		{0, []string{ids[1]}, "Đồng ý. <@" + ids[1] + "> nhớ thêm test hai người đặt cùng lúc nhé."},
+	} {
+		if _, err := st.AddComment(ctx, boardID, clash, ids[c.author], c.body, c.mentioned); err != nil {
 			return err
 		}
 	}

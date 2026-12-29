@@ -15,7 +15,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
-	"regexp"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -29,7 +29,9 @@ import (
 	"taskboard/api/internal/config"
 	"taskboard/api/internal/database"
 	"taskboard/api/internal/fakegoogle"
+	"taskboard/api/internal/files"
 	"taskboard/api/internal/mail"
+	"taskboard/api/internal/realtime"
 	"taskboard/api/internal/store"
 )
 
@@ -56,6 +58,7 @@ type env struct {
 	store *store.Store
 	pool  *pgxpool.Pool
 	mail  fakeMail
+	files files.Files
 }
 
 // deliver chạy worker tới khi hết thư đến lượt.
@@ -95,15 +98,29 @@ func newEnv(t *testing.T) env {
 	}
 	t.Parallel()
 	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, base)
+	admin := func(sql string) {
+		t.Helper()
+		conn, err := pgx.Connect(ctx, base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "") // đồng hồ Windows quá thô để đặt tên theo thời gian
+	admin("CREATE DATABASE " + name)
+	t.Cleanup(func() { admin("DROP DATABASE " + name) }) // chạy sau cùng, kể cả khi phần chuẩn bị bên dưới hỏng
+	address, err := url.Parse(base)
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "") // đồng hồ Windows quá thô để đặt tên theo thời gian
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		t.Fatal(err)
-	}
-	pool, err := database.Open(ctx, regexp.MustCompile(`/[^/?]+(\?|$)`).ReplaceAllString(base, "/"+name+"$1"))
+	address.Path = "/" + name
+	query := address.Query()
+	query.Set("pool_max_conns", "3") // các test chạy song song, để mặc định theo số nhân CPU thì PostgreSQL hết chỗ
+	address.RawQuery = query.Encode()
+	pool, err := database.Open(ctx, address.String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,21 +130,24 @@ func newEnv(t *testing.T) env {
 		t.Fatal(err)
 	}
 	st, sender := store.New(pool), make(fakeMail, 10)
-	handler, err := New(config.Config{AppURL: appURL, UploadDir: t.TempDir(), GoogleIssuer: google.URL, GoogleClientID: "id", GoogleClientSecret: "secret"}, st).Handler()
+	hub := realtime.NewHub(st)
+	uploads := files.Files{Dir: filepath.Join(t.TempDir(), "attachments"), Store: st}
+	handler, err := New(config.Config{AppURL: appURL, UploadDir: t.TempDir(), GoogleIssuer: google.URL, GoogleClientID: "id", GoogleClientSecret: "secret"}, st, hub, uploads).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(handler)
+	background, stop := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { hub.Run(background) })
 	t.Cleanup(func() {
+		stop()
+		running.Wait()
 		srv.Close()
 		google.Close()
 		pool.Close()
-		if _, err := admin.Exec(ctx, "DROP DATABASE "+name); err != nil {
-			t.Error(err)
-		}
-		admin.Close(ctx)
 	})
-	return env{t, srv.URL, st, pool, sender}
+	return env{t, srv.URL, st, pool, sender, uploads}
 }
 
 type client struct {

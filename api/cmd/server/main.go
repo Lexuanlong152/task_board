@@ -7,14 +7,19 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
 	"taskboard/api/internal/config"
 	"taskboard/api/internal/database"
 	"taskboard/api/internal/fakegoogle"
+	"taskboard/api/internal/files"
 	"taskboard/api/internal/httpapi"
 	"taskboard/api/internal/mail"
+	"taskboard/api/internal/notify"
+	"taskboard/api/internal/realtime"
 	"taskboard/api/internal/store"
 )
 
@@ -45,17 +50,23 @@ func run() error {
 		return err
 	}
 
-	handler, err := httpapi.New(cfg, st).Handler()
+	hub := realtime.NewHub(st)
+	attachments := files.Files{Dir: filepath.Join(cfg.UploadDir, "attachments"), Store: st}
+	handler, err := httpapi.New(cfg, st, hub, attachments).Handler()
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 
 	worker := mail.Worker{Store: st, Sender: mail.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}}
-	workerCtx, stopWorker := context.WithCancel(ctx)
-	workerDone := make(chan struct{})
-	go func() { defer close(workerDone); worker.Run(workerCtx) }()
-	defer func() { stopWorker(); <-workerDone }() // trước khi đóng kết nối database
+	notifier := notify.Worker{Store: st, AppURL: cfg.AppURL, Location: cfg.Location}
+	background, stopBackground := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { worker.Run(background) })
+	running.Go(func() { hub.Run(background) })
+	running.Go(func() { notifier.Run(background) })
+	running.Go(func() { attachments.Run(background) })
+	defer func() { stopBackground(); running.Wait() }() // trước khi đóng kết nối database
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()

@@ -4,9 +4,12 @@ package config
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
+	"time"
+	_ "time/tzdata" // máy chạy có thể không cài sẵn dữ liệu múi giờ
 
 	"github.com/joho/godotenv"
 )
@@ -23,6 +26,7 @@ type Config struct {
 	SMTPUser     string
 	SMTPPassword string
 	MailFrom     string
+	Location     *time.Location // múi giờ để tính ngày của hạn chót
 
 	GoogleIssuer       string
 	GoogleClientID     string
@@ -48,6 +52,11 @@ func Load() (Config, error) {
 		GoogleClientID:     env("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: env("GOOGLE_CLIENT_SECRET", ""),
 	}
+	zone, err := time.LoadLocation(env("TIMEZONE", "Asia/Ho_Chi_Minh"))
+	if err != nil {
+		return Config{}, fmt.Errorf("TIMEZONE: %w", err)
+	}
+	c.Location = zone
 	if c.GoogleClientID == "" {
 		if c.SecureCookies() {
 			return Config{}, errors.New("thiếu GOOGLE_CLIENT_ID: không được dùng Google giả khi APP_URL là https")

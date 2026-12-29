@@ -5,7 +5,8 @@ import { GalleryExport } from "iconsax-reactjs";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar, Button, Field, FormError } from "@/components/common";
-import { api, messageOf, type User } from "@/lib/api";
+import { Checkbox } from "@/components/ui/checkbox";
+import { api, messageOf, type Me } from "@/lib/api";
 import { keys, useMe, useSubmit } from "@/lib/data";
 
 export default function ProfilePage() {
@@ -14,21 +15,30 @@ export default function ProfilePage() {
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  function update(next: User) {
+  function update(next: Me) {
     client.setQueryData(keys.me, next);
     // Tên và ảnh cũng xuất hiện trong danh sách thành viên.
     void client.invalidateQueries({ queryKey: ["workspace"] });
     void client.invalidateQueries({ queryKey: ["board"] });
   }
   const form = useSubmit(async ({ name }) => {
-    update(await api<User>("PATCH", "/me", { name }));
+    update(await api<Me>("PATCH", "/me", { name }));
     toast.success("Đã lưu hồ sơ.");
   });
+  async function toggleEmails(emailNotifications: boolean) {
+    client.setQueryData(keys.me, { ...user, emailNotifications });
+    try {
+      await api<Me>("PATCH", "/me", { emailNotifications });
+    } catch (error) {
+      client.setQueryData<Me>(keys.me, (now) => now && { ...now, emailNotifications: !emailNotifications });
+      toast.error(messageOf(error));
+    }
+  }
   async function changeAvatar(file?: File) {
     if (file && file.size > 5 * 1024 * 1024) return toast.error("Ảnh quá lớn, tối đa 5 MB.");
     setBusy(true);
     try {
-      update(await api<User>(file ? "PUT" : "DELETE", "/me/avatar", file));
+      update(await api<Me>(file ? "PUT" : "DELETE", "/me/avatar", file));
     } catch (error) {
       toast.error(messageOf(error));
     } finally {
@@ -66,6 +76,13 @@ export default function ProfilePage() {
           <FormError>{form.message}</FormError>
           <Button type="submit" pending={form.pending} className="justify-self-start">Lưu hồ sơ</Button>
         </form>
+        <label className="flex cursor-pointer items-start gap-2.5 border-t border-line pt-5">
+          <Checkbox checked={user.emailNotifications} onCheckedChange={(checked) => toggleEmails(checked === true)} className="mt-0.5" />
+          <span>
+            Gửi email khi có thông báo mới
+            <span className="block text-muted-foreground">Chỉ gửi khi bạn chưa đọc thông báo đó trong ứng dụng.</span>
+          </span>
+        </label>
       </div>
     </div>
   );

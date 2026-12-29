@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -42,6 +43,7 @@ var storeErrors = map[error]apiError{
 	store.ErrInviteEmail:    {status: 403, Code: "invite_email", Message: "Lời mời này được gửi cho một địa chỉ email khác."},
 	store.ErrAlreadyMember:  {status: 409, Code: "already_member", Message: "Người này đã ở trong nhóm.", Fields: map[string]string{"email": "Người này đã ở trong nhóm."}},
 	store.ErrLastOwner:      {status: 409, Code: "last_owner", Message: "Nhóm cần ít nhất một chủ nhóm. Hãy chuyển vai trò chủ nhóm cho người khác trước."},
+	store.ErrTooManyFiles:   {status: 409, Code: "too_many_files", Message: fmt.Sprintf("Mỗi thẻ có tối đa %d file. Hãy xóa bớt file cũ trước.", store.MaxAttachments)},
 	store.ErrForbidden:      {status: 403, Code: "forbidden", Message: forbiddenMessage},
 }
 

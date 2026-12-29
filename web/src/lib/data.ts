@@ -5,7 +5,8 @@ import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import {
   api, ApiError, CardConflict, messageOf, patchCard,
-  type Archived, type Board, type Card, type CardPatch, type Invite, type User, type Workspace, type WorkspaceDetail,
+  type Archived, type Board, type Card, type CardDetails, type CardPatch, type ChecklistItem, type Invite, type Me, type Notifications,
+  type Workspace, type WorkspaceDetail,
 } from "./api";
 import { moveCard, placeAfter, type Place } from "./order";
 
@@ -16,9 +17,11 @@ export const keys = {
   invites: (id: string) => ["workspace", id, "invites"],
   board: (id: string) => ["board", id],
   archived: (id: string) => ["board", id, "archived"],
+  card: (boardId: string, id: string) => ["board", boardId, "card", id],
+  notifications: ["notifications"],
 };
 
-export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<User>("GET", "/me"), staleTime: Infinity });
+export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<Me>("GET", "/me"), staleTime: Infinity });
 export const useWorkspaces = () => useQuery({ queryKey: keys.workspaces, queryFn: () => api<Workspace[]>("GET", "/workspaces") });
 export const useWorkspace = (id: string) =>
   useQuery({ queryKey: keys.workspace(id), queryFn: () => api<WorkspaceDetail>("GET", `/workspaces/${id}`) });
@@ -32,6 +35,11 @@ export const useInvites = (id: string) =>
 export const useBoard = (id: string) => useQuery({ queryKey: keys.board(id), queryFn: () => api<Board>("GET", `/boards/${id}`) });
 export const useArchived = (id: string) =>
   useQuery({ queryKey: keys.archived(id), queryFn: () => api<Archived>("GET", `/boards/${id}/archived`) });
+export const useCardDetails = (boardId: string, id: string) =>
+  useQuery({ queryKey: keys.card(boardId, id), queryFn: () => api<CardDetails>("GET", `/cards/${id}/details`) });
+/** Trong trang bảng, thông báo tới ngay qua WebSocket; ở các trang khác thì hỏi lại mỗi phút. */
+export const useNotifications = () =>
+  useQuery({ queryKey: keys.notifications, queryFn: () => api<Notifications>("GET", "/notifications"), refetchInterval: 60_000 });
 
 /** Gửi biểu mẫu: lấy giá trị theo tên ô, giữ lỗi từng ô do server trả về. */
 export function useSubmit(send: (values: Record<string, string>) => Promise<unknown>) {
@@ -65,6 +73,9 @@ export function useBoardActions(boardId: string, onConflict: (c: CardConflict) =
   const editCard = (id: string, change: Partial<Card>) =>
     edit((b) => ({ ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, ...change } : c)) }));
 
+  const editChecklist = (cardId: string, change: (items: ChecklistItem[]) => ChecklistItem[]) =>
+    client.setQueryData<CardDetails>(keys.card(boardId, cardId), (old) => old && { ...old, checklist: change(old.checklist) });
+
   type Job = { send: () => Promise<unknown>; undo?: (error: unknown) => void; quiet?: boolean };
   const { mutateAsync } = useMutation({
     mutationKey: ["write", boardId],
@@ -82,9 +93,9 @@ export function useBoardActions(boardId: string, onConflict: (c: CardConflict) =
   });
 
   /** Trả về true nếu server đã nhận; lỗi đã được báo cho người dùng ở onError. */
-  async function run(job: Job, optimistic?: () => void) {
+  async function run(job: Job, optimistic?: () => void, queryKey: string[] = key) {
     if (optimistic) {
-      void client.cancelQueries({ queryKey: key, exact: true });
+      void client.cancelQueries({ queryKey, exact: true });
       optimistic();
     }
     return mutateAsync(job).then(() => true, () => false);
@@ -125,6 +136,12 @@ export function useBoardActions(boardId: string, onConflict: (c: CardConflict) =
         () => edit((b) => ({ ...b, cards: b.cards.filter((c) => c.id !== id) })),
       );
     },
+    saveItem: (cardId: string, item: ChecklistItem, patch: Partial<ChecklistItem>) => {
+      const put = (values: Partial<ChecklistItem>) => editChecklist(cardId, (items) => items.map((i) => (i.id === item.id ? { ...i, ...values } : i)));
+      return run({ send: () => api("PATCH", `/checklist/${item.id}`, patch), undo: () => put(item) }, () => put(patch), keys.card(boardId, cardId));
+    },
+    deleteItem: (cardId: string, id: string) =>
+      run({ send: () => api("DELETE", `/checklist/${id}`) }, () => editChecklist(cardId, (items) => items.filter((i) => i.id !== id)), keys.card(boardId, cardId)),
     send: (method: string, path: string, body?: unknown) => run({ send: () => api(method, path, body) }),
     /** Dùng trong biểu mẫu: lỗi được ném ra để hiển thị cạnh ô nhập. */
     submit: <T>(method: string, path: string, body?: unknown) =>
