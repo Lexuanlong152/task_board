@@ -64,6 +64,8 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 - **Thứ tự thẻ và cột** lưu bằng số cách nhau 1000. Kéo vào giữa hai thẻ thì lấy số ở giữa nên thường chỉ cập nhật một dòng; hết chỗ mới đánh số lại cả cột. Xem `api/internal/store/position.go`.
 - **Kéo đồng thời**: mỗi lần kéo khóa dòng của bảng trong giao dịch, nên các lần kéo xếp hàng và không trùng vị trí.
 - **Sửa đồng thời**: mỗi thẻ có số phiên bản. Hai người sửa hai trường khác nhau thì được gộp; sửa cùng một trường thì người lưu sau được hỏi giữ bản nào. Xem `patchCard` trong `web/src/lib/api.ts`.
+- **Thời gian thực**: trigger trong PostgreSQL gọi `NOTIFY` mỗi khi bảng thay đổi, API nghe bằng một kết nối `LISTEN` rồi báo "có thay đổi" qua WebSocket, trình duyệt tải lại bảng. Tín hiệu không mang dữ liệu nên lỡ một cái cũng không sai, và chạy nhiều API cùng lúc vẫn được. Mất kết nối thì tự nối lại và tải bù. Xem `api/internal/realtime/hub.go` và `web/src/lib/live.ts`.
+- **Người đang xem** nằm trong bảng `board_viewers`, có khóa ngoại tới phiên đăng nhập và thành viên nhóm: đăng xuất hoặc bị xóa khỏi nhóm thì dòng đó mất theo và kết nối bị đóng ngay.
 - **Kéo mượt**: giao diện đổi ngay, yêu cầu gửi lần lượt; server báo lỗi thì thẻ về chỗ cũ. Xem `web/src/lib/data.ts`.
 - **Giao diện**: ô nhập, ô chọn và lịch lấy từ shadcn/ui, nằm trong `web/src/components/ui`; icon dùng `iconsax-reactjs`. Lệnh `npx shadcn add` tạo file dùng `lucide-react`, nhớ đổi sang Iconsax.
 - **Phân quyền** kiểm tra ở server, định nghĩa một chỗ trong `api/internal/authz/authz.go`. Người ngoài nhóm nhận 404 để không biết bảng có tồn tại.
@@ -82,7 +84,7 @@ API đọc biến môi trường hoặc tệp `api/.env`: `GOOGLE_CLIENT_ID`, `G
 - [ ] **Giai đoạn 2**
   - [x] mời thành viên, đổi vai trò, xóa nhóm
   - [x] hàng đợi gửi email, tự thử lại
-  - [ ] thời gian thực và người đang online
+  - [x] thời gian thực và người đang online
   - [ ] checklist, bình luận, @nhắc tên, đính kèm file
   - [ ] thông báo
 - [ ] **Giai đoạn 3**: tìm kiếm và lọc, lịch sử hoạt động, lịch, thống kê

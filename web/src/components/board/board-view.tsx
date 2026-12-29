@@ -8,11 +8,13 @@ import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordin
 import { Add, ArchiveBox, ArrowRotateLeft, Edit2, More } from "iconsax-reactjs";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import { toast } from "sonner";
 import type { Board, CardConflict } from "@/lib/api";
-import { useBoardActions } from "@/lib/data";
+import { useBoardActions, useMe } from "@/lib/data";
+import { useLiveBoard } from "@/lib/live";
 import { afterIdOf, cardsIn, moveCard, placeOf, type Place } from "@/lib/order";
-import { Button, IconButton, Menu, MenuItem, NameDialog } from "../common";
+import { Avatar, Button, IconButton, Menu, MenuItem, NameDialog } from "../common";
 import { ArchivedDialog } from "./archived-dialog";
 import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-tile";
@@ -56,6 +58,17 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   return next && { x: next.left + (next.width - collisionRect.width) / 2, y: args.currentCoordinates.y };
 };
 
+/**
+ * Trong lúc kéo, thẻ làm mốc có thể đã bị người khác chuyển đi. Khi đó lấy thẻ gần nhất phía trên mà
+ * vẫn còn trong cột, để thẻ rơi đúng chỗ người dùng nhìn thấy thay vì bị server từ chối.
+ */
+function stillThere(now: Board["cards"], drag: Drag, to: Place): Place {
+  const real = new Set(cardsIn(now, to.columnId).map((c) => c.id));
+  const seen = cardsIn(drag.cards, to.columnId).filter((c) => c.id !== drag.id);
+  const above = seen.slice(0, seen.findIndex((c) => c.id === to.afterId) + 1).reverse();
+  return { ...to, afterId: above.find((c) => real.has(c.id))?.id ?? null };
+}
+
 type Drag = { type: "card" | "column"; id: string; cards: Board["cards"] };
 
 export function BoardView({ data }: { data: Board }) {
@@ -64,6 +77,9 @@ export function BoardView({ data }: { data: Board }) {
   const [dialog, setDialog] = useState<"rename" | "archived" | "column" | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
   const openId = useSearchParams().get("card");
+  const live = useLiveBoard(boardId);
+  const me = useMe().data;
+  const others = data.members.filter((m) => m.id !== me?.id && live.viewers.includes(m.id));
 
   // Thẻ đang mở nằm trên URL để gửi link được và nút Back đóng được thẻ.
   const openCard = (id: string | null) => {
@@ -133,7 +149,8 @@ export function BoardView({ data }: { data: Board }) {
     if (!drag || !event.over) return;
     if (drag.type === "card") {
       const from = placeOf(data.cards, drag.id);
-      const to = target(drag.cards, event);
+      const aimed = target(drag.cards, event);
+      const to = aimed && stillThere(data.cards, drag, aimed);
       if (from && to && (from.columnId !== to.columnId || from.afterId !== to.afterId)) void actions.moveCard(drag.id, from, to);
       return;
     }
@@ -157,6 +174,17 @@ export function BoardView({ data }: { data: Board }) {
   const draggedColumn = drag?.type === "column" ? board.columns.find((c) => c.id === drag.id) : undefined;
   const shownCard = board.cards.find((c) => c.id === openId);
 
+  const missing = openId !== null && !data.cards.some((c) => c.id === openId);
+  const closeMissing = useEffectEvent(() => {
+    // Tự mình lưu trữ thẻ thì URL đã đổi rồi, chỉ là React chưa kịp vẽ lại.
+    if (new URLSearchParams(window.location.search).get("card") !== openId) return;
+    toast.info("Thẻ này không còn trên bảng, có thể vừa được lưu trữ.");
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  useEffect(() => {
+    if (missing) closeMissing();
+  }, [missing]);
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3 sm:px-6">
@@ -165,6 +193,17 @@ export function BoardView({ data }: { data: Board }) {
           <h1 className="truncate text-xl font-semibold" title={data.board.name}>{data.board.name}</h1>
         </div>
         <div className="ml-auto flex items-center gap-1">
+          {live.offline && <p role="status" className="mr-2 text-danger">Mất kết nối, đang thử lại</p>}
+          {others.length > 0 && (
+            <ul aria-label="Đang cùng xem" className="mr-2 flex -space-x-1.5">
+              {others.slice(0, 5).map((m) => <li key={m.id} className="flex rounded-full ring-2 ring-canvas"><Avatar user={m} className="size-8 text-xs" /></li>)}
+              {others.length > 5 && (
+                <li title={others.slice(5).map((m) => m.name).join(", ")} className="flex size-8 items-center justify-center rounded-full bg-well text-xs font-semibold ring-2 ring-canvas">
+                  +{others.length - 5}
+                </li>
+              )}
+            </ul>
+          )}
           <Button look="ghost" onClick={() => setDialog("archived")}><ArchiveBox aria-hidden className="size-4" /> Đã lưu trữ</Button>
           {canManage && (
             <Menu trigger={<IconButton label="Tùy chọn bảng"><More className="size-5" /></IconButton>}>

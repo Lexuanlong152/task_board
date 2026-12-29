@@ -9,20 +9,23 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"taskboard/api/internal/config"
+	"taskboard/api/internal/realtime"
 	"taskboard/api/internal/store"
 )
 
 type Server struct {
 	cfg     config.Config
 	store   *store.Store
+	hub     *realtime.Hub
 	google  *google
 	invites *limiter
 }
 
-func New(cfg config.Config, st *store.Store) *Server {
+func New(cfg config.Config, st *store.Store, hub *realtime.Hub) *Server {
 	return &Server{
 		cfg:     cfg,
 		store:   st,
+		hub:     hub,
 		google:  &google{cfg: cfg},
 		invites: newLimiter(30, time.Hour),
 	}
@@ -73,6 +76,7 @@ func (s *Server) Handler() (http.Handler, error) {
 
 			r.Get("/boards/{id}", handle(s.getBoard))
 			r.Patch("/boards/{id}", handle(s.updateBoard))
+			r.Get("/boards/{id}/live", handle(s.live))
 			r.Get("/boards/{id}/archived", handle(s.getArchived))
 			r.Post("/boards/{id}/columns", handle(s.createColumn))
 			r.Post("/boards/{id}/labels", handle(s.createLabel))

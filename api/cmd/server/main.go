@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"taskboard/api/internal/fakegoogle"
 	"taskboard/api/internal/httpapi"
 	"taskboard/api/internal/mail"
+	"taskboard/api/internal/realtime"
 	"taskboard/api/internal/store"
 )
 
@@ -45,17 +47,19 @@ func run() error {
 		return err
 	}
 
-	handler, err := httpapi.New(cfg, st).Handler()
+	hub := realtime.NewHub(st)
+	handler, err := httpapi.New(cfg, st, hub).Handler()
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 
 	worker := mail.Worker{Store: st, Sender: mail.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.MailFrom}}
-	workerCtx, stopWorker := context.WithCancel(ctx)
-	workerDone := make(chan struct{})
-	go func() { defer close(workerDone); worker.Run(workerCtx) }()
-	defer func() { stopWorker(); <-workerDone }() // trước khi đóng kết nối database
+	background, stopBackground := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { worker.Run(background) })
+	running.Go(func() { hub.Run(background) })
+	defer func() { stopBackground(); running.Wait() }() // trước khi đóng kết nối database
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()

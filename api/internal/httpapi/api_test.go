@@ -30,6 +30,7 @@ import (
 	"taskboard/api/internal/database"
 	"taskboard/api/internal/fakegoogle"
 	"taskboard/api/internal/mail"
+	"taskboard/api/internal/realtime"
 	"taskboard/api/internal/store"
 )
 
@@ -113,12 +114,18 @@ func newEnv(t *testing.T) env {
 		t.Fatal(err)
 	}
 	st, sender := store.New(pool), make(fakeMail, 10)
-	handler, err := New(config.Config{AppURL: appURL, UploadDir: t.TempDir(), GoogleIssuer: google.URL, GoogleClientID: "id", GoogleClientSecret: "secret"}, st).Handler()
+	hub := realtime.NewHub(st)
+	handler, err := New(config.Config{AppURL: appURL, UploadDir: t.TempDir(), GoogleIssuer: google.URL, GoogleClientID: "id", GoogleClientSecret: "secret"}, st, hub).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(handler)
+	background, stop := context.WithCancel(ctx)
+	var running sync.WaitGroup
+	running.Go(func() { hub.Run(background) })
 	t.Cleanup(func() {
+		stop()
+		running.Wait()
 		srv.Close()
 		google.Close()
 		pool.Close()
