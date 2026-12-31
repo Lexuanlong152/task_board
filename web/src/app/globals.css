@@ -12,6 +12,9 @@
   --color-brand: #1d6a50;
   --color-brand-dark: #113b2e;
   --color-danger: #b3261e;
+  /* Màu biểu đồ, đã kiểm tra là người mù màu vẫn phân biệt được với nhau và với màu danger. */
+  --color-chart-done: #1d8a63;
+  --color-chart-new: #c67d14;
 
   /* Tên màu mà các thành phần shadcn/ui dùng, trỏ về bảng màu ở trên. */
   --color-background: var(--color-surface);

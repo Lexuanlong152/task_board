@@ -75,7 +75,10 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 - **Checklist, bình luận, file đính kèm** chỉ được tải khi mở thẻ; bảng chỉ mang số lượng. Người được nhắc lưu bằng mã (`<@id>`) nên đổi tên thì bình luận cũ vẫn đúng. Xem `api/internal/store/details.go` và `web/src/lib/mentions.ts`.
 - **File** nằm trong `UPLOAD_DIR`, tối đa 20 MB mỗi file. Chỉ ảnh được hiện trong trình duyệt, loại file đoán từ nội dung; mọi thứ khác chỉ tải về, vì một file HTML mở trên cùng tên miền có thể chạy mã bằng phiên của người xem. Đĩa không nằm trong giao dịch, nên file cần xóa hoặc đang tải lên dở được ghi vào bảng `file_trash` rồi dọn sau. Xem `api/internal/files/files.go`.
 - **Thông báo** được tạo cùng giao dịch với việc giao thẻ hay nhắc tên. Thẻ chưa xong được nhắc một lần, từ 8 giờ sáng ngày trước hạn chót. Sau 2 phút chưa đọc thì các thông báo được gộp vào một email; chỉ gửi cho người đã đăng nhập bằng Google, và tắt được trong hồ sơ. Xem `api/internal/notify/notify.go`.
-- **Lịch sử** thay đổi đã được ghi vào bảng `activity_logs`, chưa có màn hình xem.
+- **Tìm kiếm** (Ctrl+K) quét tiêu đề, mô tả và bình luận ở mọi bảng mình xem được, không cần gõ dấu. PostgreSQL bỏ dấu bằng `unaccent` và tìm bằng chỉ mục trigram (`pg_trgm`), nên từ gõ dở như "khac" cũng ra "khách". Migration tự cài hai extension này; database phải cho phép dùng chúng. Xem `api/internal/store/search.go`.
+- **Lọc trong bảng** chạy ngay ở trình duyệt vì bảng đã có đủ thẻ, và nằm trên URL nên gửi link được. Kéo thẻ khi đang lọc vẫn tính theo cả các thẻ bị ẩn. Xem `web/src/lib/filter.ts`.
+- **Lịch sử** được ghi vào bảng `activity_logs` cùng giao dịch với thay đổi, kèm giá trị cũ và mới. Đọc từng trang theo id của dòng cuối, nên có dòng mới chen vào cũng không bị lặp hay sót. Xem `api/internal/store/activity.go`.
+- **Thống kê**: số thẻ hiện tại tính từ dữ liệu của bảng; số thẻ xong theo tuần và thời gian hoàn thành tính từ lịch sử kéo thẻ vào cột hoàn thành. Dùng trung vị thay cho trung bình để một thẻ bị bỏ quên lâu không kéo lệch con số. Xem `api/internal/store/stats.go`.
 
 ## Cấu hình
 
@@ -90,4 +93,9 @@ API đọc biến môi trường hoặc tệp `api/.env`: `GOOGLE_CLIENT_ID`, `G
   - [x] thời gian thực và người đang online
   - [x] checklist, bình luận, @nhắc tên, đính kèm file
   - [x] thông báo khi được giao thẻ, được nhắc tên, sắp tới hạn
-- [ ] **Giai đoạn 3**: tìm kiếm và lọc, lịch sử hoạt động, lịch, thống kê
+- [ ] **Giai đoạn 3**
+  - [x] tìm kiếm mọi bảng, lọc thẻ trong bảng
+  - [x] lịch sử hoạt động của bảng và của từng thẻ
+  - [x] thống kê
+  - [ ] xem thẻ theo lịch
+

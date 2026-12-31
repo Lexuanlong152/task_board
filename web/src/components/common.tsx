@@ -74,7 +74,9 @@ export function Avatar({ user, className = "size-7 text-[11px]" }: { user: Pick<
   return <span role="img" aria-label={user.name} title={user.name} className={clsx(shape, color)}>{initials}</span>;
 }
 
-export function Dialog({ title, onClose, wide, hideTitle, children }: { title: string; onClose: () => void; wide?: boolean; hideTitle?: boolean; children: ReactNode }) {
+const dialogSizes = { md: "max-w-md", lg: "max-w-xl", xl: "max-w-3xl sm:p-6" };
+
+export function Dialog({ title, onClose, size = "md", hideTitle, children }: { title: string; onClose: () => void; size?: keyof typeof dialogSizes; hideTitle?: boolean; children: ReactNode }) {
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
@@ -91,7 +93,7 @@ export function Dialog({ title, onClose, wide, hideTitle, children }: { title: s
               e.preventDefault();
               (e.currentTarget as HTMLElement).focus();
             }}
-            className={clsx("relative w-full rounded-lg bg-surface p-5 shadow-lift outline-none", wide ? "max-w-3xl sm:p-6" : "max-w-md")}
+            className={clsx("relative w-full rounded-lg bg-surface p-5 shadow-lift outline-none", dialogSizes[size])}
           >
             <RadixDialog.Title className={hideTitle ? "sr-only" : "mb-4 pr-10 text-lg font-semibold"}>{title}</RadixDialog.Title>
             {children}

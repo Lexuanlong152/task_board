@@ -42,6 +42,10 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// Leave phải chạy sau cùng: khi tắt, server đợi mọi kết nối Leave rồi mới đóng database, nên dòng
+	// người xem phải được xóa trước đó.
+	sub := s.hub.Join(boardID, access.WorkspaceID, currentUser(r).ID)
+	defer s.hub.Leave(sub)
 	viewerID, err := s.store.AddViewer(r.Context(), boardID, access.WorkspaceID, hashToken(cookie.Value))
 	if err != nil {
 		return err
@@ -53,8 +57,6 @@ func (s *Server) live(w http.ResponseWriter, r *http.Request) error {
 			slog.Error("remove viewer", "error", err)
 		}
 	}()
-	sub := s.hub.Join(boardID, access.WorkspaceID, currentUser(r).ID)
-	defer s.hub.Leave(sub)
 
 	// WebSocket không bị chặn khác nguồn như fetch, nên phải tự kiểm tra Origin: nếu không, trang lạ
 	// có thể mở kết nối bằng cookie của người dùng.

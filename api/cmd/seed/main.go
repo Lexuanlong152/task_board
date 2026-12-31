@@ -8,6 +8,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"taskboard/api/internal/authz"
 	"taskboard/api/internal/config"
 	"taskboard/api/internal/database"
@@ -18,6 +20,42 @@ func main() {
 	if err := run(context.Background()); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// addHistory tạo các thẻ đã xong và lưu trữ trong tám tuần qua, để trang thống kê có số liệu.
+func addHistory(ctx context.Context, pool *pgxpool.Pool, st *store.Store, boardID string, columns []store.BoardColumn, people []string) error {
+	for _, c := range []struct {
+		title         string
+		who           int
+		created, done int // số ngày trước hôm nay
+	}{
+		{"Khảo sát ứng dụng của đối thủ", 0, 54, 49}, {"Vẽ luồng đặt lịch", 1, 53, 46},
+		{"Chọn tên miền", 0, 47, 45}, {"Dựng dự án và CI", 1, 46, 40}, {"Bảng màu và kiểu chữ", 2, 44, 38},
+		{"API danh sách dịch vụ", 1, 40, 33}, {"Trang chủ", 2, 38, 31}, {"Đăng nhập bằng số điện thoại", 1, 36, 26},
+		{"Sửa lỗi hiện sai giờ trên iPhone", 2, 30, 28}, {"API khung giờ trống", 1, 29, 19}, {"Trang chi tiết dịch vụ", 2, 27, 18},
+		{"Nhập danh sách nhân viên từ Excel", 1, 22, 12}, {"Viết hướng dẫn cho chủ salon", 0, 19, 11}, {"Tối ưu ảnh dịch vụ", 2, 15, 10},
+		{"Khóa tài khoản sau 5 lần nhập sai mã", 1, 13, 5}, {"Thông báo khi khách hủy lịch", 2, 12, 4},
+	} {
+		card, err := st.CreateCard(ctx, boardID, columns[0].ID, people[0], c.title)
+		if err != nil {
+			return err
+		}
+		if _, err := st.MoveCard(ctx, boardID, card.ID, people[c.who], columns[2].ID, nil); err != nil {
+			return err
+		}
+		if err := st.SetCardArchived(ctx, boardID, card.ID, people[c.who], true); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `UPDATE cards SET created_at = now() - make_interval(days => $2), updated_at = now() - make_interval(days => $3),
+			archived_at = now() - make_interval(days => $3) WHERE id = $1`, card.ID, c.created, c.done); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `UPDATE activity_logs SET created_at = now() - make_interval(days => CASE action WHEN 'card.created' THEN $2::int ELSE $3::int END)
+			WHERE card_id = $1`, card.ID, c.created, c.done); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func run(ctx context.Context) error {
@@ -80,6 +118,10 @@ func run(ctx context.Context) error {
 			return err
 		}
 		labels[l.name] = label.ID
+	}
+
+	if err := addHistory(ctx, pool, st, boardID, columns, ids); err != nil {
+		return err
 	}
 
 	const nobody = -1

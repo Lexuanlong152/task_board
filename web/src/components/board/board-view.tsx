@@ -5,20 +5,23 @@ import {
   type Announcements, type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Add, ArchiveBox, ArrowRotateLeft, Edit2, More } from "iconsax-reactjs";
+import { Add, ArchiveBox, ArrowRotateLeft, Chart2, Clock, Edit2, More } from "iconsax-reactjs";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import type { Board, CardConflict } from "@/lib/api";
 import { useBoardActions, useMe } from "@/lib/data";
+import { clean, matcher, readFilter, writeFilter } from "@/lib/filter";
 import { useLiveBoard } from "@/lib/live";
 import { afterIdOf, cardsIn, moveCard, placeOf, type Place } from "@/lib/order";
 import { Avatar, Button, IconButton, Menu, MenuItem, NameDialog } from "../common";
+import { ActivityDialog } from "./activity";
 import { ArchivedDialog } from "./archived-dialog";
 import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-tile";
 import { BoardColumn } from "./column";
+import { FilterBar } from "./filter-bar";
 
 /**
  * Cột chỉ so với cột. Thẻ thì chọn cột trước (theo con trỏ, hoặc theo vị trí ngang khi dùng bàn
@@ -69,28 +72,51 @@ function stillThere(now: Board["cards"], drag: Drag, to: Place): Place {
   return { ...to, afterId: above.find((c) => real.has(c.id))?.id ?? null };
 }
 
+/** Địa chỉ hiện tại sau khi đổi vài tham số, giữ nguyên các tham số khác. */
+function urlWith(change: (params: URLSearchParams) => void) {
+  const params = new URLSearchParams(window.location.search);
+  change(params);
+  return window.location.pathname + (params.size ? `?${params}` : "");
+}
+
 type Drag = { type: "card" | "column"; id: string; cards: Board["cards"] };
 
 export function BoardView({ data }: { data: Board }) {
   const boardId = data.board.id;
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [dialog, setDialog] = useState<"rename" | "archived" | "column" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "archived" | "activity" | "column" | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
-  const openId = useSearchParams().get("card");
+  const params = useSearchParams();
+  const openId = params.get("card");
+  const [chosen, setFilter] = useState(() => readFilter(params, data));
   const live = useLiveBoard(boardId);
   const me = useMe().data;
   const others = data.members.filter((m) => m.id !== me?.id && live.viewers.includes(m.id));
 
   // Thẻ đang mở nằm trên URL để gửi link được và nút Back đóng được thẻ.
   const openCard = (id: string | null) => {
-    if (id !== openId) window.history.pushState(null, "", id ? `?card=${id}` : window.location.pathname);
+    if (id !== openId) window.history.pushState(null, "", urlWith((p) => (id ? p.set("card", id) : p.delete("card"))));
   };
+
+  // Bộ lọc cũng được chép lên URL để tải lại trang hay gửi link vẫn còn. Đợi gõ xong mới chép vì trình
+  // duyệt giới hạn số lần đổi URL; chép lại cả khi mở thẻ khác, vì link tới thẻ không mang theo bộ lọc.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const url = urlWith((p) => writeFilter(p, chosen));
+      if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [chosen, openId]);
   const actions = useBoardActions(boardId, (c) => {
     setConflict(c);
     openCard(c.current.id);
   });
 
   const board = drag ? { ...data, cards: drag.cards } : data;
+  const filter = clean(chosen, data);
+  const matches = matcher(filter, board);
+  // Thẻ đang kéo luôn được hiện: đi ngang cột hoàn thành nó có thể tạm thời không còn khớp.
+  const shown = board.cards.filter((c) => c.id === drag?.id || matches(c));
   const canEdit = data.role !== "viewer" && !data.board.archivedAt;
   const canManage = data.role === "owner" || data.role === "admin";
 
@@ -179,7 +205,7 @@ export function BoardView({ data }: { data: Board }) {
     // Tự mình lưu trữ thẻ thì URL đã đổi rồi, chỉ là React chưa kịp vẽ lại.
     if (new URLSearchParams(window.location.search).get("card") !== openId) return;
     toast.info("Thẻ này không còn trên bảng, có thể vừa được lưu trữ.");
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", urlWith((p) => p.delete("card")));
   });
   useEffect(() => {
     if (missing) closeMissing();
@@ -204,7 +230,9 @@ export function BoardView({ data }: { data: Board }) {
               )}
             </ul>
           )}
-          <Button look="ghost" onClick={() => setDialog("archived")}><ArchiveBox aria-hidden className="size-4" /> Đã lưu trữ</Button>
+          <Link href={`/boards/${boardId}/stats`} aria-label="Thống kê" title="Thống kê" className="inline-flex min-h-9 items-center gap-2 rounded-md px-2.5 font-medium text-muted-foreground transition-colors hover:bg-ink/8 hover:text-ink"><Chart2 aria-hidden className="size-4" /> <span className="hidden lg:inline">Thống kê</span></Link>
+          <Button look="ghost" aria-label="Hoạt động" title="Hoạt động" onClick={() => setDialog("activity")} className="px-2.5!"><Clock aria-hidden className="size-4" /> <span className="hidden lg:inline">Hoạt động</span></Button>
+          <Button look="ghost" aria-label="Đã lưu trữ" title="Đã lưu trữ" onClick={() => setDialog("archived")} className="px-2.5!"><ArchiveBox aria-hidden className="size-4" /> <span className="hidden lg:inline">Đã lưu trữ</span></Button>
           {canManage && (
             <Menu trigger={<IconButton label="Tùy chọn bảng"><More className="size-5" /></IconButton>}>
               <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên bảng</MenuItem>
@@ -224,6 +252,8 @@ export function BoardView({ data }: { data: Board }) {
         )}
       </div>
 
+      <FilterBar board={data} me={me?.id} filter={filter} shown={shown.length} onChange={setFilter} />
+
       <DndContext
         id={boardId}
         sensors={sensors}
@@ -241,8 +271,9 @@ export function BoardView({ data }: { data: Board }) {
           <SortableContext items={board.columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
             {board.columns.map((column) => (
               <BoardColumn
-                key={column.id} column={column} cards={cardsIn(board.cards, column.id)} board={board}
+                key={column.id} column={column} cards={cardsIn(shown, column.id)} total={cardsIn(board.cards, column.id).length} board={board}
                 canEdit={canEdit} actions={actions} onOpenCard={openCard}
+                onAdded={(card) => { if (!matches(card)) toast.info("Đã thêm thẻ, nhưng bộ lọc đang ẩn nó."); }}
               />
             ))}
           </SortableContext>
@@ -269,6 +300,12 @@ export function BoardView({ data }: { data: Board }) {
           conflict={conflict?.current.id === shownCard.id ? conflict : null}
           clearConflict={() => setConflict(null)}
           onClose={() => openCard(null)}
+        />
+      )}
+      {dialog === "activity" && (
+        <ActivityDialog
+          boardId={boardId} onClose={() => setDialog(null)}
+          openCard={{ ids: new Set(data.cards.map((c) => c.id)), open: (id) => { setDialog(null); openCard(id); } }}
         />
       )}
       {dialog === "archived" && <ArchivedDialog boardId={boardId} canEdit={canEdit} actions={actions} onClose={() => setDialog(null)} />}

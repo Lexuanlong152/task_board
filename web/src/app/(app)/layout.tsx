@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Avatar, Loading, LoadError, Menu, MenuItem } from "@/components/common";
 import { Bell } from "@/components/notifications";
+import { SearchButton } from "@/components/search";
 import { api, ApiError, messageOf } from "@/lib/api";
 import { useMe } from "@/lib/data";
 
@@ -33,6 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="flex h-13 shrink-0 items-center justify-between bg-brand-dark px-4 text-white sm:px-6">
         <Link href="/" className="rounded-sm text-base font-semibold focus-visible:outline-white">Task Board</Link>
         <div className="flex items-center gap-2">
+          <SearchButton />
           <Bell />
           <Menu
             trigger={

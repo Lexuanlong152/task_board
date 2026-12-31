@@ -50,7 +50,7 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
   const column = board.columns.find((c) => c.id === card.columnId);
 
   return (
-    <Dialog title={card.title} hideTitle wide onClose={close}>
+    <Dialog title={card.title} hideTitle size="xl" onClose={close}>
       {conflict && (
         <ConflictNotice
           conflict={conflict} board={board}

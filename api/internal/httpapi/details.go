@@ -20,6 +20,14 @@ type personDTO struct {
 	AvatarURL *string `json:"avatarUrl"`
 }
 
+func newPeople(rows []store.Person) []personDTO {
+	people := make([]personDTO, len(rows))
+	for i, p := range rows {
+		people[i] = personDTO{p.ID, p.Name, avatarURL(p.AvatarFile)}
+	}
+	return people
+}
+
 // getCardDetails trả về phần chỉ cần khi mở thẻ; GET /boards/{id} chỉ có số lượng.
 func (s *Server) getCardDetails(w http.ResponseWriter, r *http.Request) error {
 	id, _, err := s.authorize(r, store.CardRes, authz.ViewBoard)
@@ -30,12 +38,8 @@ func (s *Server) getCardDetails(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	people := make([]personDTO, len(d.People))
-	for i, p := range d.People {
-		people[i] = personDTO{p.ID, p.Name, avatarURL(p.AvatarFile)}
-	}
 	return writeJSON(w, http.StatusOK, map[string]any{
-		"checklist": d.Checklist, "comments": d.Comments, "attachments": d.Attachments, "people": people,
+		"checklist": d.Checklist, "comments": d.Comments, "attachments": d.Attachments, "people": newPeople(d.People),
 	})
 }
 
