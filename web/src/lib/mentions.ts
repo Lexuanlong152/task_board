@@ -1,4 +1,5 @@
 import type { Member, Person } from "./api";
+import { fold } from "./text";
 
 const token = "<@([0-9a-f-]{36})>";
 
@@ -39,9 +40,6 @@ export function parts(body: string, names: Map<string, string>): Part[] {
     return { kind: /^https?:\/\//.test(text) ? "link" : "text", text };
   });
 }
-
-/** Bỏ dấu để gõ "@hoai" cũng tìm được "Hoài". */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 
 /** Phần đang gõ dở sau dấu @ ngay trước con trỏ, và những người khớp với nó. */
 export function mentionAt(text: string, caret: number, members: Member[]) {

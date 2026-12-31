@@ -67,6 +67,7 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Delete("/me/avatar", handle(s.deleteAvatar))
 			r.Get("/avatars/{file}", handle(s.avatar))
 
+			r.Get("/search", handle(s.search))
 			r.Get("/workspaces", handle(s.listWorkspaces))
 			r.Post("/workspaces", handle(s.createWorkspace))
 			r.Get("/workspaces/{id}", handle(s.getWorkspace))
@@ -83,6 +84,8 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Patch("/boards/{id}", handle(s.updateBoard))
 			r.Get("/boards/{id}/live", handle(s.live))
 			r.Get("/boards/{id}/archived", handle(s.getArchived))
+			r.Get("/boards/{id}/activity", handle(s.getActivity(store.Board)))
+			r.Get("/boards/{id}/stats", handle(s.getStats))
 			r.Post("/boards/{id}/columns", handle(s.createColumn))
 			r.Post("/boards/{id}/labels", handle(s.createLabel))
 
@@ -98,6 +101,7 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Post("/cards/{id}/archive", handle(s.archiveCard(true)))
 			r.Post("/cards/{id}/restore", handle(s.archiveCard(false)))
 			r.Get("/cards/{id}/details", handle(s.getCardDetails))
+			r.Get("/cards/{id}/activity", handle(s.getActivity(store.CardRes)))
 			r.Post("/cards/{id}/checklist", handle(s.createChecklistItem))
 			r.Post("/cards/{id}/comments", handle(s.createComment))
 			r.Post("/cards/{id}/attachments", handle(s.uploadAttachment))

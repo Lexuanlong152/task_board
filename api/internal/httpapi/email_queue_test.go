@@ -25,9 +25,9 @@ func (c *client) inviteStatus(ws, email string) string {
 	return ""
 }
 
-func (e env) exec(sql string) {
+func (e env) exec(sql string, args ...any) {
 	e.Helper()
-	if _, err := e.pool.Exec(context.Background(), sql); err != nil {
+	if _, err := e.pool.Exec(context.Background(), sql, args...); err != nil {
 		e.Fatal(err)
 	}
 }

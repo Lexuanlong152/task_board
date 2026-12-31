@@ -68,6 +68,23 @@ export type Archived = {
   columns: { id: string; name: string; archivedAt: string; cardCount: number }[];
   cards: { id: string; title: string; archivedAt: string; columnName: string; columnArchived: boolean }[];
 };
+export type SearchHit = {
+  cardId: string; title: string; boardId: string; boardName: string; boardArchived: boolean; workspaceName: string; columnName: string;
+  match: "title" | "description" | "comment";
+  /** Đoạn chữ quanh chỗ khớp, rỗng khi khớp ở tiêu đề. */
+  snippet: string;
+};
+/** Dòng ghi trước khi có tính năng này không có from, to. */
+export type Change = { from?: string | null; to?: string | null };
+export type ActivityData = {
+  name?: string; title?: string; text?: string; done?: boolean; columnId?: string; from?: string; to?: string;
+  changes?: Partial<Record<Exclude<keyof CardPatch, "labelIds">, Change>> & { labelIds?: { added?: string[]; removed?: string[] } };
+};
+export type Activity = {
+  id: number; actorId: string | null; cardId: string | null; cardTitle: string | null; action: string; data: ActivityData; createdAt: string;
+};
+export type ActivityPage = { items: Activity[]; more: boolean; people: Person[]; columns: { id: string; name: string }[] };
+export type BoardStats = { weeks: { start: string; created: number; done: number }[]; medianDays: number | null };
 export type CardPatch = Partial<Pick<Card, "title" | "description" | "assigneeId" | "dueDate" | "priority" | "labelIds">>;
 
 export class ApiError extends Error {

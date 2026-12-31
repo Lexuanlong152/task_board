@@ -59,7 +59,7 @@ func notify(ctx context.Context, tx pgx.Tx, kind, userID, actorID, cardID string
 
 // notifyAssignee báo cho người vừa được giao thẻ và rút lại thông báo mà người cũ chưa kịp đọc.
 func notifyAssignee(ctx context.Context, tx pgx.Tx, cardID, actorID string, before, after *string) error {
-	if before == after || before != nil && after != nil && *before == *after {
+	if same(before, after) {
 		return nil
 	}
 	if before != nil {

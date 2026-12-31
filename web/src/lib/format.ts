@@ -59,10 +59,15 @@ export function fileSize(bytes: number) {
   return `${value.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${unit}`;
 }
 
-/** Hạn chót là ngày lịch không có múi giờ, nên so sánh theo ngày ở máy người dùng. */
+/** Số ngày từ hôm nay tới hạn chót. Hạn chót là ngày lịch không có múi giờ, nên so sánh theo ngày ở máy người dùng. */
+export function daysUntil(date: string, now = new Date()) {
+  const [y, m, d] = date.split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+}
+
 export function dueInfo(date: string, done: boolean, now = new Date()) {
   const [y, m, d] = date.split("-").map(Number);
-  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+  const days = daysUntil(date, now);
   const day = y === now.getFullYear() ? `${d}/${m}` : `${d}/${m}/${y}`;
   if (done) return { text: day, tone: "normal" as const };
   if (days < 0) return { text: `Trễ hạn ${day}`, tone: "late" as const };

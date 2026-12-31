@@ -228,7 +228,8 @@ func (s *Store) RemoveMember(ctx context.Context, workspaceID, actorID, userID s
 				FROM boards b WHERE b.id = c.board_id AND b.workspace_id = $1 AND c.assignee_id = $2
 				RETURNING c.id, c.board_id)
 			INSERT INTO activity_logs (board_id, card_id, actor_id, action, data)
-			SELECT board_id, id, $3, 'card.updated', '{"fields": ["assigneeId"]}' FROM freed`, workspaceID, userID, actorID)
+			SELECT board_id, id, $3, 'card.updated', jsonb_build_object('changes', jsonb_build_object('assigneeId',
+				jsonb_build_object('from', $2::uuid, 'to', NULL))) FROM freed`, workspaceID, userID, actorID)
 		return err
 	})
 }

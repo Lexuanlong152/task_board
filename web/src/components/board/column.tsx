@@ -12,9 +12,14 @@ import { Button, FormError, IconButton, Menu, MenuItem, NameDialog } from "../co
 import { Textarea } from "../ui/textarea";
 import { SortableCard } from "./card-tile";
 
-type Props = { column: Column; cards: Card[]; board: Board; canEdit: boolean; actions: BoardActions; onOpenCard: (id: string) => void };
+type Props = {
+  column: Column;
+  /** Các thẻ được hiện, có thể ít hơn `total` khi đang lọc. */
+  cards: Card[]; total: number;
+  board: Board; canEdit: boolean; actions: BoardActions; onOpenCard: (id: string) => void; onAdded: (card: Card) => void;
+};
 
-export function BoardColumn({ column, cards, board, canEdit, actions, onOpenCard }: Props) {
+export function BoardColumn({ column, cards, total, board, canEdit, actions, onOpenCard, onAdded }: Props) {
   const [renaming, setRenaming] = useState(false);
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: column.id,
@@ -50,7 +55,7 @@ export function BoardColumn({ column, cards, board, canEdit, actions, onOpenCard
         )}
         <h2 className="min-w-0 truncate font-semibold" title={column.name}>{column.name}</h2>
         {column.isDone && <TickCircle role="img" aria-label="Cột hoàn thành" className="size-4 shrink-0 text-brand" />}
-        <span className="ml-1 text-muted-foreground">{cards.length}</span>
+        <span className="ml-1 text-muted-foreground">{cards.length === total ? total : `${cards.length}/${total}`}</span>
         {canEdit && (
           <div className="ml-auto">
             <Menu trigger={<IconButton label={`Tùy chọn cột ${column.name}`}><More className="size-4.5" /></IconButton>}>
@@ -70,7 +75,7 @@ export function BoardColumn({ column, cards, board, canEdit, actions, onOpenCard
           {cards.map((card) => <SortableCard key={card.id} card={card} board={board} canEdit={canEdit} onOpen={onOpenCard} />)}
         </ul>
       </SortableContext>
-      <div className="p-2">{canEdit && <AddCard column={column} actions={actions} />}</div>
+      <div className="p-2">{canEdit && <AddCard column={column} actions={actions} onAdded={onAdded} />}</div>
       {renaming && (
         <NameDialog
           title="Đổi tên cột" label="Tên cột" action="Lưu" max={50} initial={column.name} onClose={() => setRenaming(false)}
@@ -81,12 +86,12 @@ export function BoardColumn({ column, cards, board, canEdit, actions, onOpenCard
   );
 }
 
-function AddCard({ column, actions }: { column: Column; actions: BoardActions }) {
+function AddCard({ column, actions, onAdded }: { column: Column; actions: BoardActions; onAdded: (card: Card) => void }) {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useSubmit(async ({ title }) => {
     if (!title.trim()) return input.current?.focus();
-    await actions.submit("POST", `/columns/${column.id}/cards`, { title: title.trim() });
+    onAdded(await actions.submit<Card>("POST", `/columns/${column.id}/cards`, { title: title.trim() }));
     if (input.current) {
       input.current.value = ""; // giữ ô mở để nhập liền nhiều thẻ
       input.current.focus();

@@ -1,12 +1,12 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import {
   api, ApiError, CardConflict, messageOf, patchCard,
-  type Archived, type Board, type Card, type CardDetails, type CardPatch, type ChecklistItem, type Invite, type Me, type Notifications,
-  type Workspace, type WorkspaceDetail,
+  type ActivityPage, type Archived, type Board, type BoardStats, type Card, type CardDetails, type CardPatch, type ChecklistItem, type Invite, type Me, type Notifications,
+  type SearchHit, type Workspace, type WorkspaceDetail,
 } from "./api";
 import { moveCard, placeAfter, type Place } from "./order";
 
@@ -18,6 +18,10 @@ export const keys = {
   board: (id: string) => ["board", id],
   archived: (id: string) => ["board", id, "archived"],
   card: (boardId: string, id: string) => ["board", boardId, "card", id],
+  // Nằm dưới khóa của bảng nên tự tải lại khi bảng thay đổi.
+  activity: (boardId: string, cardId?: string) => ["board", boardId, "activity", cardId ?? "all"],
+  stats: (id: string) => ["board", id, "stats"],
+  search: (text: string) => ["search", text],
   notifications: ["notifications"],
 };
 
@@ -37,6 +41,22 @@ export const useArchived = (id: string) =>
   useQuery({ queryKey: keys.archived(id), queryFn: () => api<Archived>("GET", `/boards/${id}/archived`) });
 export const useCardDetails = (boardId: string, id: string) =>
   useQuery({ queryKey: keys.card(boardId, id), queryFn: () => api<CardDetails>("GET", `/cards/${id}/details`) });
+export const useActivity = (boardId: string, cardId?: string) =>
+  useInfiniteQuery({
+    queryKey: keys.activity(boardId, cardId),
+    queryFn: ({ pageParam }) =>
+      api<ActivityPage>("GET", `${cardId ? `/cards/${cardId}` : `/boards/${boardId}`}/activity${pageParam ? `?before=${pageParam}` : ""}`),
+    initialPageParam: 0,
+    getNextPageParam: (page) => (page.more ? page.items.at(-1)?.id : undefined),
+  });
+export const useStats = (boardId: string) => useQuery({ queryKey: keys.stats(boardId), queryFn: () => api<BoardStats>("GET", `/boards/${boardId}/stats`) });
+export const useSearch = (text: string) =>
+  useQuery({
+    queryKey: keys.search(text),
+    queryFn: () => api<SearchHit[]>("GET", `/search?q=${encodeURIComponent(text)}`),
+    enabled: text !== "",
+    placeholderData: keepPreviousData, // giữ kết quả cũ trong lúc gõ tiếp để danh sách không chớp
+  });
 /** Trong trang bảng, thông báo tới ngay qua WebSocket; ở các trang khác thì hỏi lại mỗi phút. */
 export const useNotifications = () =>
   useQuery({ queryKey: keys.notifications, queryFn: () => api<Notifications>("GET", "/notifications"), refetchInterval: 60_000 });
