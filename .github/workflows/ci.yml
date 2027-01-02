@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [develop]
   pull_request:
+  workflow_call: # deploy.yml chạy lại toàn bộ cho nhánh main
 
 permissions:
   contents: read
@@ -55,6 +56,19 @@ jobs:
       - run: npm run lint
       - name: Build và kiểm tra kiểu
         run: npm run build
+
+  images:
+    name: Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Đóng gói được cả hai ảnh
+        run: |
+          docker build -q api & api=$!
+          docker build -q web & web=$!
+          wait $api && wait $web
+      - run: docker compose --env-file deploy/.env.example -f deploy/compose.yml config -q
 
   e2e:
     name: Trình duyệt

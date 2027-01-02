@@ -88,6 +88,10 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 
 API đọc biến môi trường hoặc tệp `api/.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADDR`, `DATABASE_URL`, `APP_URL`, `UPLOAD_DIR`, `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `TIMEZONE` (mặc định trong `api/internal/config/config.go`). Web đọc `API_URL` lúc build. Khi `APP_URL` là `https://`, cookie chỉ gửi qua HTTPS và API từ chối chạy nếu thiếu khóa Google.
 
+## Đưa lên mạng
+
+Mọi thứ chạy trên một máy chủ bằng Docker Compose, có HTTPS tự động, sao lưu hằng ngày, và tự cập nhật mỗi khi gộp vào `main`. Hướng dẫn từng bước với AWS: [deploy/README.md](deploy/README.md).
+
 ## Lộ trình
 
 - [x] **Giai đoạn 1**: tài khoản, nhóm, dự án, cột, thẻ, kéo thả
