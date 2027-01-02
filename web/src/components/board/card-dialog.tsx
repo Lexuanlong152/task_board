@@ -10,6 +10,7 @@ import { Button, Choice, Dialog } from "../common";
 import { DatePicker } from "../date-picker";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
+import { archivedColumn, BadgeChoice, columnOptions, priorityOptions } from "./badge-choice";
 import { CardDetailsSections } from "./card-details";
 import { LabelChip } from "./card-tile";
 import { LabelPicker } from "./label-picker";
@@ -50,7 +51,20 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
   const column = board.columns.find((c) => c.id === card.columnId);
 
   return (
-    <Dialog title={card.title} hideTitle size="xl" onClose={close}>
+    <Dialog
+      title={card.title} size="xl" onClose={close}
+      header={
+        <Textarea
+          ref={titleInput} aria-label="Tiêu đề" rows={1} maxLength={200} readOnly={!canEdit}
+          value={title?.text ?? card.title}
+          onFocus={() => canEdit && setTitle({ base: card, text: card.title })}
+          onChange={(e) => setTitle((d) => ({ base: d?.base ?? card, text: e.target.value }))}
+          onBlur={saveTitle}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
+          className="-ml-2 block min-h-0 w-[calc(100%+0.5rem)] resize-none border-transparent bg-transparent px-2 py-1 text-xl leading-snug font-semibold shadow-none hover:bg-canvas read-only:hover:bg-transparent md:text-xl"
+        />
+      }
+    >
       {conflict && (
         <ConflictNotice
           conflict={conflict} board={board}
@@ -58,19 +72,10 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
           onDiscard={clearConflict}
         />
       )}
-      <Textarea
-        ref={titleInput} aria-label="Tiêu đề" rows={1} maxLength={200} readOnly={!canEdit}
-        value={title?.text ?? card.title}
-        onFocus={() => canEdit && setTitle({ base: card, text: card.title })}
-        onChange={(e) => setTitle((d) => ({ base: d?.base ?? card, text: e.target.value }))}
-        onBlur={saveTitle}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
-        className="-ml-2 min-h-0 w-[calc(100%-2.5rem)] resize-none border-transparent bg-transparent px-2 py-1 text-xl leading-snug font-semibold shadow-none hover:bg-canvas read-only:hover:bg-transparent md:text-xl"
-      />
-      <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,1fr)_14rem]">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-8">
         <div className="grid grid-cols-1 content-start gap-5">
           <div>
-            <p className="mb-1.5 font-medium">Nhãn</p>
+            <p className="mb-1.5 leading-none font-medium">Nhãn</p>
             <div className="flex flex-wrap items-center gap-1.5">
               {labels.map((l) => <LabelChip key={l.id} {...l} />)}
               {!canEdit && labels.length === 0 && <span className="text-muted-foreground">Không có</span>}
@@ -92,13 +97,13 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
           </Labelled>
           <CardDetailsSections card={card} board={board} canEdit={canEdit} actions={actions} />
         </div>
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-4 sm:sticky sm:top-0 sm:self-start">
           <Labelled label="Cột">
             {(id) => (
-              <Choice
+              <BadgeChoice
                 id={id} disabled={!canEdit} value={card.columnId}
-                options={[...board.columns, ...(column ? [] : [{ id: card.columnId, name: "Cột đã lưu trữ" }])].map((c) => ({ value: c.id, label: c.name }))}
-                onValueChange={(columnId) => {
+                options={[...columnOptions(board.columns), ...(column ? [] : [archivedColumn(card.columnId)])]}
+                onChange={(columnId) => {
                   const all = cardsIn(board.cards, card.columnId);
                   const from = { columnId: card.columnId, afterId: all[all.findIndex((c) => c.id === card.id) - 1]?.id ?? null };
                   void actions.moveCard(card.id, from, { columnId, afterId: cardsIn(board.cards, columnId).at(-1)?.id ?? null });
@@ -125,10 +130,9 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
           </Labelled>
           <Labelled label="Mức ưu tiên">
             {(id) => (
-              <Choice
-                id={id} disabled={!canEdit} value={card.priority}
-                options={Object.entries(priorityNames).map(([value, label]) => ({ value, label }))}
-                onValueChange={(value) => save({ priority: value as Priority })}
+              <BadgeChoice
+                id={id} disabled={!canEdit} value={card.priority} options={priorityOptions}
+                onChange={(value) => save({ priority: value as Priority })}
               />
             )}
           </Labelled>
@@ -169,7 +173,7 @@ function describe(key: keyof CardPatch, source: CardPatch, board: Board): string
 
 function ConflictNotice({ conflict, board, onOverwrite, onDiscard }: { conflict: CardConflict; board: Board; onOverwrite: () => void; onDiscard: () => void }) {
   return (
-    <section role="alert" className="mt-8 mb-4 grid gap-3 rounded-md bg-amber-100 p-4 text-amber-950">
+    <section role="alert" className="mb-5 grid gap-3 rounded-md bg-amber-100 p-4 text-amber-950">
       <p className="font-semibold">Người khác vừa sửa đúng chỗ này nên thay đổi của bạn chưa được lưu.</p>
       {(Object.keys(conflict.patch) as (keyof CardPatch)[]).map((key) => (
         <dl key={key} className="grid gap-3 sm:grid-cols-2">

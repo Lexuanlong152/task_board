@@ -60,6 +60,7 @@ test("mời qua email: người mới đăng ký rồi vào nhóm, đổi vai tr
 
   await choose(page, "Khách Mới", "Xóa khỏi nhóm");
   await page.getByRole("dialog").getByRole("button", { name: "Xóa khỏi nhóm" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden(); // hộp thoại còn mở thì phần phía sau bị ẩn, đếm ra 0 dù chưa xóa xong
   await expect(member(page, "Khách Mới")).toHaveCount(0);
   await guest.reload();
   await expect(guest.getByText("Không tìm thấy nội dung này")).toBeVisible();

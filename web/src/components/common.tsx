@@ -74,9 +74,14 @@ export function Avatar({ user, className = "size-7 text-[11px]" }: { user: Pick<
   return <span role="img" aria-label={user.name} title={user.name} className={clsx(shape, color)}>{initials}</span>;
 }
 
-const dialogSizes = { md: "max-w-md", lg: "max-w-xl", xl: "max-w-3xl sm:p-6" };
+const dialogSizes = { md: "max-w-md", lg: "max-w-xl", xl: "max-w-4xl" };
 
-export function Dialog({ title, onClose, size = "md", hideTitle, children }: { title: string; onClose: () => void; size?: keyof typeof dialogSizes; hideTitle?: boolean; children: ReactNode }) {
+/**
+ * Hộp thoại cao tối đa bằng màn hình; nội dung dài thì cuộn bên trong, còn phần đầu và nút đóng đứng yên.
+ * `header` thay cho dòng tiêu đề mặc định; khi đó `title` chỉ dành cho trình đọc màn hình.
+ */
+export function Dialog({ title, onClose, size = "md", header, children }: { title: string; onClose: () => void; size?: keyof typeof dialogSizes; header?: ReactNode; children: ReactNode }) {
+  const padding = size === "xl" ? "px-5 sm:px-6" : "px-5";
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
@@ -88,15 +93,16 @@ export function Dialog({ title, onClose, size = "md", hideTitle, children }: { t
               if (document.activeElement?.matches('textarea[aria-expanded="true"]')) e.preventDefault();
             }}
             onOpenAutoFocus={(e) => {
-              if (!hideTitle) return;
+              if (!header) return;
               // Mở để xem thì chưa vào ô nhập nào, tránh bật bàn phím trên điện thoại.
               e.preventDefault();
               (e.currentTarget as HTMLElement).focus();
             }}
-            className={clsx("relative w-full rounded-lg bg-surface p-5 shadow-lift outline-none", dialogSizes[size])}
+            className={clsx("relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col rounded-lg bg-surface shadow-lift outline-none sm:max-h-[calc(100dvh-5rem)]", dialogSizes[size])}
           >
-            <RadixDialog.Title className={hideTitle ? "sr-only" : "mb-4 pr-10 text-lg font-semibold"}>{title}</RadixDialog.Title>
-            {children}
+            {header && <div className={clsx("shrink-0 border-b border-line py-3 pr-14!", padding)}>{header}</div>}
+            <RadixDialog.Title className={header ? "sr-only" : "shrink-0 px-5 pt-5 pr-14 pb-3 text-lg font-semibold"}>{title}</RadixDialog.Title>
+            <div className={clsx("min-h-0 overflow-y-auto pb-5", header ? "pt-5" : "pt-1", padding)}>{children}</div>
             <RadixDialog.Close asChild>
               <IconButton label="Đóng" className="absolute top-3.5 right-3.5"><CloseCircle className="size-5" /></IconButton>
             </RadixDialog.Close>
