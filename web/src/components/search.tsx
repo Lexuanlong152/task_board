@@ -26,9 +26,10 @@ export function SearchButton() {
     <>
       <button
         type="button" aria-label="Tìm thẻ" aria-keyshortcuts="Control+K Meta+K" title="Tìm thẻ (Ctrl+K)" onClick={() => setOpen(true)}
-        className="inline-flex size-9 items-center justify-center gap-2 rounded-md hover:bg-white/10 focus-visible:outline-white sm:w-auto sm:px-3"
+        className="inline-flex size-9 shrink-0 items-center justify-center gap-2 rounded-md text-muted-foreground hover:bg-canvas sm:w-full sm:max-w-xl sm:shrink sm:justify-start sm:border sm:border-input sm:bg-surface sm:px-3"
       >
-        <SearchNormal1 aria-hidden className="size-4.5" /> <span className="hidden sm:inline">Tìm thẻ</span>
+        <SearchNormal1 aria-hidden className="size-4.5" /> <span className="max-sm:hidden">Tìm thẻ</span>
+        <kbd aria-hidden className="ml-auto rounded border border-line px-1.5 font-sans text-xs max-sm:hidden">Ctrl K</kbd>
       </button>
       {open && <SearchDialog onClose={() => setOpen(false)} />}
     </>

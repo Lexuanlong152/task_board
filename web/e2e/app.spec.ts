@@ -85,7 +85,7 @@ test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
   await page.goto("/profile");
   await page.getByLabel("Tên", { exact: true }).fill("Tên Mới");
   await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
-  await expect(page.getByRole("banner")).toContainText("Tên Mới");
+  await expect(page.getByRole("banner").getByRole("img", { name: "Tên Mới" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles("src/app/favicon.ico");
   await expect(page.getByText("Chỉ nhận ảnh JPG, PNG hoặc WebP.")).toBeVisible();
   const png = await page.screenshot();
@@ -99,7 +99,7 @@ test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
 
 test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Tạo nhóm" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tạo nhóm" }).click();
   await expect(page.getByText("Nhập tên nhóm, tối đa 80 ký tự.")).toBeVisible();
   await page.getByRole("textbox", { name: "Tên nhóm" }).fill("Đội Mobile");
@@ -287,11 +287,16 @@ test("hai người sửa cùng thẻ: khác trường thì gộp, trùng trườ
 
 test("người xem không sửa được gì", async ({ page }) => {
   await signIn(page, "dung@demo.local");
-  await page.getByRole("link", { name: /Nhóm Sản phẩm/ }).click();
-  await expect(page.getByRole("button", { name: "Tạo bảng" })).toHaveCount(0);
-  await page.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Nhóm Sản phẩm" }).click();
+  await expect(page.getByRole("heading", { name: "Nhóm Sản phẩm" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Tạo bảng" })).toHaveCount(0);
+  await main.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
   await expect(page.getByText("Bạn là người xem")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Thêm|Tùy chọn/ })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /Thêm|Tùy chọn/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tạo", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Tạo thẻ" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   const before = await titles(page, "Cần làm").allTextContents();
   await drag(page, page.locator("[data-card]").first(), column(page, "Xong"));
   await expect(titles(page, "Cần làm")).toHaveText(before);

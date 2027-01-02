@@ -8,6 +8,13 @@ export type Person = Omit<User, "email">;
 export type Member = User & { role: Role };
 export type Workspace = { id: string; name: string; role: Role; memberCount: number; boardCount: number };
 export type BoardSummary = { id: string; name: string; archivedAt: string | null; cardCount: number };
+/** Một bảng trong thanh bên, kèm lối tắt riêng của mình. */
+export type BoardLink = { id: string; name: string; workspaceId: string; workspaceName: string; starred: boolean; openedAt: string | null };
+/** Thẻ ở trang "Dành cho bạn". `workedAt` chỉ có trong danh sách vừa làm. */
+export type MyCard = {
+  id: string; title: string; boardId: string; boardName: string; workspaceName: string;
+  columnName: string; columnFirst: boolean; columnDone: boolean; dueDate: string | null; priority: Priority; workedAt: string | null;
+};
 export type WorkspaceDetail = { workspace: Workspace; members: Member[]; boards: BoardSummary[] };
 export type EmailStatus = "pending" | "retrying" | "sent" | "failed";
 export type Invite = {

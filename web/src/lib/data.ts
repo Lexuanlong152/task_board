@@ -1,11 +1,11 @@
 "use client";
 
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { toast } from "sonner";
 import {
   api, ApiError, CardConflict, messageOf, patchCard,
-  type ActivityPage, type Archived, type Board, type BoardStats, type Card, type CardDetails, type CardPatch, type ChecklistItem, type Invite, type Me, type Notifications,
+  type ActivityPage, type Archived, type Board, type BoardLink, type BoardStats, type Card, type CardDetails, type CardPatch, type ChecklistItem, type Invite, type Me, type MyCard, type Notifications,
   type SearchHit, type Workspace, type WorkspaceDetail,
 } from "./api";
 import { moveCard, placeAfter, type Place } from "./order";
@@ -13,6 +13,9 @@ import { moveCard, placeAfter, type Place } from "./order";
 export const keys = {
   me: ["me"],
   workspaces: ["workspaces"],
+  // Nằm dưới khóa của danh sách nhóm nên tự tải lại khi nhóm thay đổi.
+  boards: ["workspaces", "boards"],
+  myCards: (list?: "assigned" | "worked") => (list ? ["cards", list] : ["cards"]),
   workspace: (id: string) => ["workspace", id],
   invites: (id: string) => ["workspace", id, "invites"],
   board: (id: string) => ["board", id],
@@ -27,6 +30,8 @@ export const keys = {
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<Me>("GET", "/me"), staleTime: Infinity });
 export const useWorkspaces = () => useQuery({ queryKey: keys.workspaces, queryFn: () => api<Workspace[]>("GET", "/workspaces") });
+export const useBoards = () => useQuery({ queryKey: keys.boards, queryFn: () => api<BoardLink[]>("GET", "/boards") });
+export const useMyCards = (list: "assigned" | "worked") => useQuery({ queryKey: keys.myCards(list), queryFn: () => api<MyCard[]>("GET", `/me/cards/${list}`) });
 export const useWorkspace = (id: string) =>
   useQuery({ queryKey: keys.workspace(id), queryFn: () => api<WorkspaceDetail>("GET", `/workspaces/${id}`) });
 export const useInvites = (id: string) =>
@@ -60,6 +65,33 @@ export const useSearch = (text: string) =>
 /** Trong trang bảng, thông báo tới ngay qua WebSocket; ở các trang khác thì hỏi lại mỗi phút. */
 export const useNotifications = () =>
   useQuery({ queryKey: keys.notifications, queryFn: () => api<Notifications>("GET", "/notifications"), refetchInterval: 60_000 });
+
+/** Gắn hoặc bỏ sao một bảng; giao diện đổi ngay, lỗi thì trở về như cũ. */
+export function useStar() {
+  const client = useQueryClient();
+  return async (id: string, starred: boolean) => {
+    const put = (value: boolean) => client.setQueryData<BoardLink[]>(keys.boards, (old) => old?.map((b) => (b.id === id ? { ...b, starred: value } : b)));
+    await client.cancelQueries({ queryKey: keys.boards });
+    put(starred);
+    try {
+      await api(starred ? "PUT" : "DELETE", `/boards/${id}/star`);
+    } catch (error) {
+      put(!starred);
+      toast.error(messageOf(error));
+    }
+    await client.invalidateQueries({ queryKey: keys.boards });
+  };
+}
+
+/** Ghi nhận vừa mở bảng rồi tải lại thanh bên. Chạy lại khi tên hay trạng thái lưu trữ đổi, kể cả do người khác đổi. */
+export function useOpened({ id, name, archivedAt }: Board["board"]) {
+  const client = useQueryClient();
+  useEffect(() => {
+    void api("POST", `/boards/${id}/opened`)
+      .catch(() => {}) // lối tắt không lưu được thì bảng vẫn dùng bình thường
+      .then(() => client.invalidateQueries({ queryKey: keys.boards }));
+  }, [client, id, name, archivedAt]);
+}
 
 /** Gửi biểu mẫu: lấy giá trị theo tên ô, giữ lỗi từng ô do server trả về. */
 export function useSubmit(send: (values: Record<string, string>) => Promise<unknown>) {

@@ -107,6 +107,7 @@ test("file đính kèm: tải lên, xem ảnh, tải về kể cả khi access t
   await mine.getByRole("button", { name: "Xóa file trang.html" }).click();
   await page.getByRole("button", { name: "Xóa file", exact: true }).click();
   await expect(theirs.getByRole("listitem")).toHaveCount(2);
+  await expect(mine).toBeVisible(); // chờ hộp xác nhận đóng, nếu không Esc chỉ đóng hộp đó
   await page.keyboard.press("Escape");
   await expect(card(page, "Thẻ A").getByRole("img", { name: "2 file đính kèm" })).toBeVisible();
 });

@@ -8,7 +8,7 @@ import type { Board, Card, Priority } from "@/lib/api";
 import { dueInfo, labelColors, priorityNames } from "@/lib/format";
 import { Avatar } from "../common";
 
-const priorityIcons: Record<Exclude<Priority, "none">, { Icon: Icon; color: string }> = {
+export const priorityIcons: Record<Exclude<Priority, "none">, { Icon: Icon; color: string }> = {
   low: { Icon: ArrowDown2, color: "text-sky-800" },
   medium: { Icon: Minus, color: "text-amber-800" },
   high: { Icon: ArrowUp2, color: "text-orange-800" },

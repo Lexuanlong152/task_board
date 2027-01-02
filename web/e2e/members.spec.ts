@@ -105,7 +105,7 @@ test("link mời: tài khoản có sẵn vào nhóm, thu hồi link, rời nhóm
   await expect(guest.getByText("Lời mời không còn hiệu lực")).toBeVisible();
 
   await guest.goto("/");
-  await guest.getByRole("link", { name: /Đội Thiết kế/ }).click();
+  await guest.getByRole("navigation").getByRole("link", { name: "Đội Thiết kế" }).click();
   await choose(guest, "Người Xem", "Rời nhóm");
   await guest.getByRole("dialog").getByRole("button", { name: "Rời nhóm" }).click();
   await expect(guest.getByText("Bạn chưa thuộc nhóm nào.")).toBeVisible();

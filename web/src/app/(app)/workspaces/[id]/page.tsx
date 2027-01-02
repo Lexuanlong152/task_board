@@ -6,10 +6,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BoardTile, Mark } from "@/components/board-link";
+import { CreateBoardDialog } from "@/components/create";
 import { MembersSection } from "@/components/members";
-import { Button, ConfirmDialog, IconButton, Loading, LoadError, Menu, MenuItem, NameDialog } from "@/components/common";
+import { Button, ConfirmDialog, IconButton, Loading, LoadError, Menu, MenuItem } from "@/components/common";
 import { api, messageOf } from "@/lib/api";
-import { keys, useWorkspace } from "@/lib/data";
+import { keys, useBoards, useWorkspace } from "@/lib/data";
 
 export default function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +20,7 @@ export default function WorkspacePage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { data, error, refetch } = useWorkspace(id);
+  const links = useBoards().data;
   if (!data) return error ? <LoadError error={error} retry={refetch} /> : <Loading />;
 
   const { workspace, boards } = data;
@@ -28,7 +31,7 @@ export default function WorkspacePage() {
   async function restore(boardId: string) {
     try {
       await api("PATCH", `/boards/${boardId}`, { archived: false });
-      await client.invalidateQueries({ queryKey: keys.workspace(id) });
+      await Promise.all([keys.workspace(id), keys.workspaces].map((queryKey) => client.invalidateQueries({ queryKey })));
     } catch (e) {
       toast.error(messageOf(e));
     }
@@ -36,9 +39,9 @@ export default function WorkspacePage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Link href="/" className="text-muted-foreground hover:text-ink hover:underline">Nhóm của bạn</Link>
-      <div className="mt-1 mb-8 flex items-start justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold break-words">{workspace.name}</h1>
+      <div className="mb-8 flex items-start gap-3">
+        <Mark id={workspace.id} name={workspace.name} className="size-9 rounded-md text-lg" />
+        <h1 className="min-w-0 flex-1 text-2xl font-semibold break-words">{workspace.name}</h1>
         {workspace.role === "owner" && (
           <Menu trigger={<IconButton label="Tùy chọn nhóm"><More className="size-5" /></IconButton>}>
             <MenuItem danger icon={<Trash />} onSelect={() => setDeleting(true)}>Xóa nhóm</MenuItem>
@@ -58,12 +61,7 @@ export default function WorkspacePage() {
           )}
           <ul className="grid gap-3 sm:grid-cols-2">
             {active.map((b) => (
-              <li key={b.id}>
-                <Link href={`/boards/${b.id}`} className="flex h-full min-h-24 flex-col justify-between gap-3 rounded-lg border border-line bg-surface p-4 transition-colors hover:border-brand">
-                  <span className="text-base font-medium break-words">{b.name}</span>
-                  <span className="text-muted-foreground">{b.cardCount} thẻ</span>
-                </Link>
-              </li>
+              <BoardTile key={b.id} note={`${b.cardCount} thẻ`} board={{ workspaceId: id, workspaceName: workspace.name, starred: !!links?.find((l) => l.id === b.id)?.starred, openedAt: null, ...b }} />
             ))}
           </ul>
           {archived.length > 0 && (
@@ -95,14 +93,7 @@ export default function WorkspacePage() {
         </ConfirmDialog>
       )}
       {creating && (
-        <NameDialog
-          title="Tạo bảng" label="Tên bảng" action="Tạo bảng" max={80} onClose={() => setCreating(false)}
-          onSave={async (name) => {
-            const board = await api<{ id: string }>("POST", `/workspaces/${id}/boards`, { name });
-            void client.invalidateQueries({ queryKey: keys.workspace(id) });
-            router.push(`/boards/${board.id}`);
-          }}
-        />
+        <CreateBoardDialog workspaces={[workspace]} initial={id} onClose={() => setCreating(false)} />
       )}
     </div>
   );

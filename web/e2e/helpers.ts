@@ -20,7 +20,7 @@ export async function signIn(page: Page, email = newEmail(), name = "Vũ Minh Kh
   await page.goto("/login");
   await page.getByRole("link", { name: "Đăng nhập bằng Google" }).click();
   await pickAccount(page, email, name);
-  await expect(page.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dành cho bạn" })).toBeVisible();
   return email;
 }
 
