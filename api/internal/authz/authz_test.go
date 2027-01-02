@@ -14,6 +14,7 @@ func TestPermissionTable(t *testing.T) {
 		"xóa vĩnh viễn":         {DeleteForever, [4]bool{true, true, false, false}},
 		"tạo, xóa bảng":         {ManageBoards, [4]bool{true, true, false, false}},
 		"mời, xóa thành viên":   {ManageMembers, [4]bool{true, true, false, false}},
+		"tạo, sửa, xóa nhãn":    {ManageLabels, [4]bool{true, true, false, false}},
 		"đổi vai trò, xóa nhóm": {ManageWorkspace, [4]bool{true, false, false, false}},
 	}
 	for name, row := range table {

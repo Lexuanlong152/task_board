@@ -266,7 +266,7 @@ func readLabel(w http.ResponseWriter, r *http.Request) (labelInput, error) {
 }
 
 func (s *Server) createLabel(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := s.authorize(r, store.Board, authz.EditCards)
+	id, _, err := s.authorize(r, store.Board, authz.ManageLabels)
 	if err != nil {
 		return err
 	}
@@ -282,7 +282,7 @@ func (s *Server) createLabel(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := s.authorize(r, store.LabelRes, authz.EditCards)
+	id, _, err := s.authorize(r, store.LabelRes, authz.ManageLabels)
 	if err != nil {
 		return err
 	}
@@ -298,7 +298,7 @@ func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) deleteLabel(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := s.authorize(r, store.LabelRes, authz.EditCards)
+	id, _, err := s.authorize(r, store.LabelRes, authz.ManageLabels)
 	if err != nil {
 		return err
 	}

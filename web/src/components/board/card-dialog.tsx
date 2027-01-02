@@ -79,7 +79,7 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
             <div className="flex flex-wrap items-center gap-1.5">
               {labels.map((l) => <LabelChip key={l.id} {...l} />)}
               {!canEdit && labels.length === 0 && <span className="text-muted-foreground">Không có</span>}
-              {canEdit && <LabelPicker board={board} selected={card.labelIds} actions={actions} onChange={(labelIds) => save({ labelIds })} />}
+              {canEdit && <LabelPicker board={board} selected={card.labelIds} onChange={(labelIds) => save({ labelIds })} />}
             </div>
           </div>
           <Labelled label="Mô tả">

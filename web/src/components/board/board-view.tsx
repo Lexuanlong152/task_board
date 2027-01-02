@@ -5,7 +5,7 @@ import {
   type Announcements, type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter, type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Add, ArchiveBox, ArrowRotateLeft, Chart2, Clock, Edit2, More } from "iconsax-reactjs";
+import { Add, ArchiveBox, ArrowRotateLeft, Chart2, Clock, Edit2, More, Tag } from "iconsax-reactjs";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -22,6 +22,7 @@ import { CardDialog } from "./card-dialog";
 import { CardFace } from "./card-tile";
 import { BoardColumn } from "./column";
 import { FilterBar } from "./filter-bar";
+import { LabelsDialog } from "./labels-dialog";
 
 /**
  * Cột chỉ so với cột. Thẻ thì chọn cột trước (theo con trỏ, hoặc theo vị trí ngang khi dùng bàn
@@ -84,7 +85,7 @@ type Drag = { type: "card" | "column"; id: string; cards: Board["cards"] };
 export function BoardView({ data }: { data: Board }) {
   const boardId = data.board.id;
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [dialog, setDialog] = useState<"rename" | "archived" | "activity" | "column" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "archived" | "activity" | "column" | "labels" | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
   const params = useSearchParams();
   const openId = params.get("card");
@@ -236,6 +237,7 @@ export function BoardView({ data }: { data: Board }) {
           {canManage && (
             <Menu trigger={<IconButton label="Tùy chọn bảng"><More className="size-5" /></IconButton>}>
               <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên bảng</MenuItem>
+              {!data.board.archivedAt && <MenuItem icon={<Tag />} onSelect={() => setDialog("labels")}>Quản lý nhãn</MenuItem>}
               <MenuItem
                 icon={data.board.archivedAt ? <ArrowRotateLeft /> : <ArchiveBox />}
                 onSelect={() => actions.send("PATCH", `/boards/${boardId}`, { archived: !data.board.archivedAt })}
@@ -308,6 +310,7 @@ export function BoardView({ data }: { data: Board }) {
           openCard={{ ids: new Set(data.cards.map((c) => c.id)), open: (id) => { setDialog(null); openCard(id); } }}
         />
       )}
+      {dialog === "labels" && <LabelsDialog board={data} actions={actions} onClose={() => setDialog(null)} />}
       {dialog === "archived" && <ArchivedDialog boardId={boardId} canEdit={canEdit} canDelete={canEdit && canManage} actions={actions} onClose={() => setDialog(null)} />}
       {dialog === "rename" && (
         <NameDialog

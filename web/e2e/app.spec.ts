@@ -154,6 +154,7 @@ test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", asyn
 
 test("sửa mọi trường của thẻ, tải lại vẫn còn", async ({ page }) => {
   await newBoard(page, ["Việc cũ"]);
+  await post(page, `${new URL(page.url()).pathname}/labels`, { name: "Lỗi", color: "red" });
   await card(page, "Việc cũ").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tiêu đề").fill("Việc mới");
@@ -166,9 +167,7 @@ test("sửa mọi trường của thẻ, tải lại vẫn còn", async ({ page 
   await page.getByRole("button", { name: /ngày 15 tháng 01 năm 2020/ }).click();
   await expect(dialog.getByRole("button", { name: "Hạn chót: 15/01/2020" })).toBeVisible();
   await dialog.getByRole("button", { name: "Nhãn" }).click();
-  await page.getByRole("button", { name: "Tạo nhãn mới" }).click();
-  await page.getByRole("textbox", { name: "Tên nhãn" }).fill("Lỗi");
-  await page.getByRole("button", { name: "Tạo nhãn", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Lỗi" }).click();
   await expect(page.getByRole("checkbox", { name: "Lỗi" })).toBeChecked();
   await page.keyboard.press("Escape");
   await dialog.getByLabel("Mô tả").fill("Dòng một\nDòng hai");

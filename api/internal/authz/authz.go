@@ -14,12 +14,13 @@ type Action int
 
 const (
 	ViewBoard        Action = iota // xem bảng
-	EditCards                      // tạo, sửa, kéo thẻ; quản lý cột và nhãn trong bảng
+	EditCards                      // tạo, sửa, kéo thẻ; gắn nhãn có sẵn; quản lý cột
 	Comment                        // bình luận
 	ModerateComments               // xóa bình luận của người khác
 	DeleteForever                  // xóa vĩnh viễn cột và thẻ đã lưu trữ
 	ManageBoards                   // tạo, đổi tên, lưu trữ bảng
 	ManageMembers                  // mời, xóa thành viên
+	ManageLabels                   // tạo, sửa, xóa nhãn của bảng
 	ManageWorkspace                // đổi vai trò, xóa nhóm
 )
 
@@ -32,6 +33,7 @@ var minimum = map[Action]Role{
 	DeleteForever:    Admin,
 	ManageBoards:     Admin,
 	ManageMembers:    Admin,
+	ManageLabels:     Admin,
 	ManageWorkspace:  Owner,
 }
 
