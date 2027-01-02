@@ -308,7 +308,7 @@ export function BoardView({ data }: { data: Board }) {
           openCard={{ ids: new Set(data.cards.map((c) => c.id)), open: (id) => { setDialog(null); openCard(id); } }}
         />
       )}
-      {dialog === "archived" && <ArchivedDialog boardId={boardId} canEdit={canEdit} actions={actions} onClose={() => setDialog(null)} />}
+      {dialog === "archived" && <ArchivedDialog boardId={boardId} canEdit={canEdit} canDelete={canEdit && canManage} actions={actions} onClose={() => setDialog(null)} />}
       {dialog === "rename" && (
         <NameDialog
           title="Đổi tên bảng" label="Tên bảng" action="Lưu" max={80} initial={data.board.name} onClose={() => setDialog(null)}

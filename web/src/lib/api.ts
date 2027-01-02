@@ -66,7 +66,7 @@ export type Board = {
 };
 export type Archived = {
   columns: { id: string; name: string; archivedAt: string; cardCount: number }[];
-  cards: { id: string; title: string; archivedAt: string; columnName: string; columnArchived: boolean }[];
+  cards: { id: string; title: string; archivedAt: string; columnId: string; columnName: string; columnArchived: boolean }[];
 };
 export type SearchHit = {
   cardId: string; title: string; boardId: string; boardName: string; boardArchived: boolean; workspaceName: string; columnName: string;
@@ -77,7 +77,7 @@ export type SearchHit = {
 /** Dòng ghi trước khi có tính năng này không có from, to. */
 export type Change = { from?: string | null; to?: string | null };
 export type ActivityData = {
-  name?: string; title?: string; text?: string; done?: boolean; columnId?: string; from?: string; to?: string;
+  name?: string; cards?: number; title?: string; text?: string; done?: boolean; columnId?: string; from?: string; to?: string;
   changes?: Partial<Record<Exclude<keyof CardPatch, "labelIds">, Change>> & { labelIds?: { added?: string[]; removed?: string[] } };
 };
 export type Activity = {

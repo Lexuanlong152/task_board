@@ -140,8 +140,8 @@ test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", asyn
   await expect(column(page, "Kiểm thử")).toBeHidden();
   await page.getByRole("button", { name: "Đã lưu trữ" }).click();
   const archive = page.getByRole("dialog");
-  await archive.getByRole("listitem").filter({ hasText: "Một" }).getByRole("button").click();
-  await archive.getByRole("listitem").filter({ hasText: "Kiểm thử" }).getByRole("button").click();
+  await archive.getByRole("listitem").filter({ hasText: "Một" }).getByRole("button", { name: "Khôi phục" }).click();
+  await archive.getByRole("listitem").filter({ hasText: "Kiểm thử" }).getByRole("button", { name: "Khôi phục" }).click();
   await expect(archive.getByText("Chưa có cột hay thẻ nào")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(titles(page, "Cần làm")).toHaveText(["Hai", "Một"]);

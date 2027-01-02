@@ -18,6 +18,7 @@ var (
 	ErrEmailTaken     = errors.New("email belongs to another account")
 	ErrStale          = errors.New("board changed since the client loaded it")
 	ErrColumnArchived = errors.New("column is archived")
+	ErrNotArchived    = errors.New("only archived items can be deleted")
 	ErrNotMember      = errors.New("assignee is not a workspace member")
 	ErrUnknownLabel   = errors.New("label does not belong to the board")
 	ErrInvalidInvite  = errors.New("invalid or expired invite")

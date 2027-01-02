@@ -55,7 +55,8 @@ type ColumnName struct {
 	Name string `json:"name"`
 }
 
-// ColumnNames gồm cả cột đã lưu trữ, vì lịch sử vẫn nhắc tới chúng.
+// ColumnNames gồm cả cột đã lưu trữ hoặc đã xóa, vì lịch sử vẫn nhắc tới chúng.
 func (s *Store) ColumnNames(ctx context.Context, boardID string) ([]ColumnName, error) {
-	return many[ColumnName](ctx, s.pool, `SELECT id, name FROM board_columns WHERE board_id = $1`, boardID)
+	return many[ColumnName](ctx, s.pool, `SELECT id, name FROM board_columns WHERE board_id = $1
+		UNION ALL SELECT (data ->> 'columnId')::uuid, data ->> 'name' FROM activity_logs WHERE board_id = $1 AND action = 'column.deleted'`, boardID)
 }
