@@ -34,16 +34,16 @@ test("thay đổi của người này hiện ngay ở người kia, và thấy a
 
   // Lưu trữ thẻ mà khách đang mở: khách được báo, người tự lưu trữ thì không.
   await page.getByRole("button", { name: "Lưu trữ thẻ" }).click();
-  await expect(guest.getByText("Thẻ này không còn trên bảng")).toBeVisible();
+  await expect(guest.getByText("Thẻ này không còn trong dự án")).toBeVisible();
   await expect(theirs).toBeHidden();
   await expect(titles(page, "Cần làm")).toHaveText(["B", "Thẻ mới"]);
-  await expect(page.getByText("Thẻ này không còn trên bảng")).toHaveCount(0);
+  await expect(page.getByText("Thẻ này không còn trong dự án")).toHaveCount(0);
 
   await guest.goto("/");
   await expect(viewers(page)).toHaveCount(0);
 });
 
-test("đang kéo thẻ mà người khác sửa bảng: thẻ vẫn trên tay và rơi đúng chỗ", async ({ page, browser }) => {
+test("đang kéo thẻ mà người khác sửa dự án: thẻ vẫn trên tay và rơi đúng chỗ", async ({ page, browser }) => {
   const { guest, columns } = await twoPeople(page, browser, ["A", "B", "C", "D"]);
   const board = await (await page.request.get(`/api${new URL(page.url()).pathname}`)).json();
   const id = (title: string) => board.cards.find((c: { title: string }) => c.title === title).id;
@@ -93,7 +93,7 @@ test("rớt mạng thì tự nối lại và tải bù, kể cả khi access tok
   await expect(titles(guest, "Cần làm")).toHaveText(["A", "Lúc mất mạng", "Sau khi nối lại"]);
 });
 
-test("đổi vai trò và xóa khỏi nhóm có hiệu lực ngay trên bảng đang mở", async ({ page, browser }) => {
+test("đổi vai trò và xóa khỏi nhóm có hiệu lực ngay trong dự án đang mở", async ({ page, browser }) => {
   const { guest, ws } = await twoPeople(page, browser, ["Bí mật"]);
   const me = await (await guest.request.get("/api/me")).json();
   await page.request.patch(`/api/workspaces/${ws}/members/${me.id}`, { data: { role: "viewer" } });

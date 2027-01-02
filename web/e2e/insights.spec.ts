@@ -12,7 +12,7 @@ const dayFromNow = (days: number) => {
 async function newBoard(page: Page, titles: string[]) {
   await signIn(page);
   const ws = await post(page, "/workspaces", { name: "Nhóm thử" });
-  const { id } = await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
+  const { id } = await post(page, `/workspaces/${ws.id}/boards`, { name: "Dự án thử" });
   const { columns } = await (await page.request.get(`/api/boards/${id}`)).json();
   const cards = [];
   for (const title of titles) cards.push(await post(page, `/columns/${columns[0].id}/cards`, { title }));
@@ -74,7 +74,7 @@ test("kéo thẻ khi đang lọc không làm xáo trộn các thẻ bị ẩn", 
   await expect(page.locator("[data-card]")).toHaveText(["A lọc", "ẩn 1", "C lọc", "B lọc", "ẩn 2"]);
 });
 
-test("tìm ở mọi bảng bằng Ctrl+K, chỉ dùng bàn phím", async ({ page }) => {
+test("tìm ở mọi dự án bằng Ctrl+K, chỉ dùng bàn phím", async ({ page }) => {
   const board = await newBoard(page, ["Khảo sát khách hàng", "Thẻ có bình luận"]);
   await post(page, `/cards/${board.cards[1].id}/comments`, { body: "Khách đồng ý <b>rồi</b>" });
   await page.goto("/profile");
@@ -130,7 +130,7 @@ test("lịch sử: hiện ngay việc người khác vừa làm, có giá trị 
   await expect(page.getByRole("dialog", { name: "Việc chung" })).toBeVisible();
 });
 
-test("thống kê khớp với bảng và dẫn tới đúng các thẻ", async ({ page }) => {
+test("thống kê khớp với dự án và dẫn tới đúng các thẻ", async ({ page }) => {
   const board = await newBoard(page, ["Trễ", "Sắp tới", "Xong việc"]);
   await patch(page, board.cards[0].id, { dueDate: dayFromNow(-2) });
   await patch(page, board.cards[1].id, { dueDate: dayFromNow(3) });

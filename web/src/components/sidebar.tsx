@@ -56,10 +56,10 @@ export function SidebarNav({ onNavigate, onCreateWorkspace }: { onNavigate?: () 
       <Link href="/" aria-current={path === "/" ? "page" : undefined} onClick={onNavigate} className={clsx(row, path === "/" && active)}>
         <Home2 aria-hidden className="size-4.5 shrink-0" /> Dành cho bạn
       </Link>
-      <Section Icon={Clock} title="Gần đây" open={isOpen("recent")} onToggle={() => toggle("recent")} empty="Bảng bạn mở sẽ hiện ở đây.">
+      <Section Icon={Clock} title="Gần đây" open={isOpen("recent")} onToggle={() => toggle("recent")} empty="Dự án bạn mở sẽ hiện ở đây.">
         {recent.map((b) => link(b))}
       </Section>
-      <Section Icon={Star1} title="Gắn sao" open={isOpen("starred")} onToggle={() => toggle("starred")} empty="Bấm ngôi sao cạnh tên bảng để ghim vào đây.">
+      <Section Icon={Star1} title="Gắn sao" open={isOpen("starred")} onToggle={() => toggle("starred")} empty="Bấm ngôi sao cạnh tên dự án để ghim vào đây.">
         {starred.map((b) => link(b))}
       </Section>
       <div className="mt-3 flex min-h-8 items-center justify-between border-t border-line pt-3 pl-2">
@@ -78,7 +78,7 @@ export function SidebarNav({ onNavigate, onCreateWorkspace }: { onNavigate?: () 
               {open && (
                 <ul className="ml-4.5 grid grid-cols-1 gap-0.5 border-l border-line py-0.5 pl-2">
                   {own.map((b) => link(b, b.id === boardId))}
-                  {own.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">Chưa có bảng nào</li>}
+                  {own.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">Chưa có dự án nào</li>}
                 </ul>
               )}
             </li>
@@ -115,7 +115,7 @@ function Group({ workspace, open, here, onToggle, onNavigate }: { workspace: Wor
         <Mark id={workspace.id} name={workspace.name} /> <span className="truncate">{workspace.name}</span>
       </Link>
       <button
-        type="button" aria-expanded={open} aria-label={`Các bảng của ${workspace.name}`} onClick={onToggle}
+        type="button" aria-expanded={open} aria-label={`Các dự án của ${workspace.name}`} onClick={onToggle}
         className="absolute top-1 right-1 inline-flex size-6 items-center justify-center rounded hover:bg-ink/10"
       >
         <Chevron open={open} />

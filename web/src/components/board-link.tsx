@@ -21,7 +21,7 @@ export function Mark({ id, name, className = "size-5 rounded text-[11px]" }: { i
 export function StarButton({ board, className }: { board: BoardLink; className?: string }) {
   const star = useStar();
   return (
-    <IconButton label={`${board.starred ? "Bỏ sao" : "Gắn sao"} bảng ${board.name}`} onClick={() => star(board.id, !board.starred)} className={className}>
+    <IconButton label={`${board.starred ? "Bỏ sao" : "Gắn sao"} dự án ${board.name}`} onClick={() => star(board.id, !board.starred)} className={className}>
       {/* Kiểu Bold của icon này có gạch chéo, nên tự tô kín kiểu thường. */}
       <Star1 aria-hidden className={clsx("size-4.5", board.starred && "text-amber-500 [&_path]:fill-current")} />
     </IconButton>

@@ -88,8 +88,8 @@ export function MembersSection({ data }: { data: WorkspaceDetail }) {
           }}
         >
           {removing.id === me?.id
-            ? `Bạn sẽ không còn xem được các bảng của ${workspace.name}. Muốn vào lại thì cần được mời.`
-            : `${removing.name} sẽ không còn xem được các bảng của nhóm. Thẻ đang giao cho người này sẽ trở về "Chưa giao".`}
+            ? `Bạn sẽ không còn xem được các dự án của ${workspace.name}. Muốn vào lại thì cần được mời.`
+            : `${removing.name} sẽ không còn xem được các dự án của nhóm. Thẻ đang giao cho người này sẽ trở về "Chưa giao".`}
         </ConfirmDialog>
       )}
     </section>
@@ -172,7 +172,7 @@ function InviteDialog({ workspaceId, canInviteAdmin, onClose }: { workspaceId: s
   const roleOptions = [
     { value: "member", label: "Thành viên: tạo, sửa và kéo thẻ" },
     { value: "viewer", label: "Người xem: chỉ xem" },
-    ...(canInviteAdmin ? [{ value: "admin", label: "Quản trị: thêm quyền quản lý bảng và thành viên" }] : []),
+    ...(canInviteAdmin ? [{ value: "admin", label: "Quản trị: thêm quyền quản lý dự án và thành viên" }] : []),
   ];
   return (
     <Dialog title="Mời vào nhóm" onClose={onClose}>

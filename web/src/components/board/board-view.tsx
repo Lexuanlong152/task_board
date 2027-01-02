@@ -209,7 +209,7 @@ export function BoardView({ data, fetching }: { data: Board; fetching: boolean }
   const closeMissing = useEffectEvent(() => {
     // Tự mình lưu trữ thẻ thì URL đã đổi rồi, chỉ là React chưa kịp vẽ lại.
     if (new URLSearchParams(window.location.search).get("card") !== openId) return;
-    toast.info("Thẻ này không còn trên bảng, có thể vừa được lưu trữ.");
+    toast.info("Thẻ này không còn trong dự án, có thể vừa được lưu trữ.");
     window.history.replaceState(null, "", urlWith((p) => p.delete("card")));
   });
   useEffect(() => {
@@ -242,21 +242,21 @@ export function BoardView({ data, fetching }: { data: Board; fetching: boolean }
           <Button look="ghost" aria-label="Hoạt động" title="Hoạt động" onClick={() => setDialog("activity")} className="px-2.5!"><Clock aria-hidden className="size-4" /> <span className="hidden lg:inline">Hoạt động</span></Button>
           <Button look="ghost" aria-label="Đã lưu trữ" title="Đã lưu trữ" onClick={() => setDialog("archived")} className="px-2.5!"><ArchiveBox aria-hidden className="size-4" /> <span className="hidden lg:inline">Đã lưu trữ</span></Button>
           {canManage && (
-            <Menu trigger={<IconButton label="Tùy chọn bảng"><More className="size-5" /></IconButton>}>
-              <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên bảng</MenuItem>
+            <Menu trigger={<IconButton label="Tùy chọn dự án"><More className="size-5" /></IconButton>}>
+              <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên dự án</MenuItem>
               {!data.board.archivedAt && <MenuItem icon={<Tag />} onSelect={() => setDialog("labels")}>Quản lý nhãn</MenuItem>}
               <MenuItem
                 icon={data.board.archivedAt ? <ArrowRotateLeft /> : <ArchiveBox />}
                 onSelect={() => actions.send("PATCH", `/boards/${boardId}`, { archived: !data.board.archivedAt })}
               >
-                {data.board.archivedAt ? "Khôi phục bảng" : "Lưu trữ bảng"}
+                {data.board.archivedAt ? "Khôi phục dự án" : "Lưu trữ dự án"}
               </MenuItem>
             </Menu>
           )}
         </div>
         {(data.board.archivedAt || data.role === "viewer") && (
           <p className="w-full rounded-md bg-well px-3 py-2">
-            {data.board.archivedAt ? "Bảng này đang được lưu trữ nên chỉ xem được." : "Bạn là người xem nên không thể sửa bảng này."}
+            {data.board.archivedAt ? "Dự án này đang được lưu trữ nên chỉ xem được." : "Bạn là người xem nên không thể sửa dự án này."}
           </p>
         )}
       </div>
@@ -321,7 +321,7 @@ export function BoardView({ data, fetching }: { data: Board; fetching: boolean }
       {dialog === "archived" && <ArchivedDialog boardId={boardId} canEdit={canEdit} canDelete={canEdit && canManage} actions={actions} onClose={() => setDialog(null)} />}
       {dialog === "rename" && (
         <NameDialog
-          title="Đổi tên bảng" label="Tên bảng" action="Lưu" max={80} initial={data.board.name} onClose={() => setDialog(null)}
+          title="Đổi tên dự án" label="Tên dự án" action="Lưu" max={80} initial={data.board.name} onClose={() => setDialog(null)}
           onSave={(name) => actions.submit("PATCH", `/boards/${boardId}`, { name })}
         />
       )}

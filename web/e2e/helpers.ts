@@ -41,11 +41,11 @@ export async function mailLink(request: APIRequestContext, email: string) {
 
 export const viewers = (page: Page) => page.getByRole("list", { name: "Đang cùng xem" }).getByRole("img");
 
-/** Hai người ở hai trình duyệt riêng cùng mở một bảng có sẵn các thẻ. */
+/** Hai người ở hai trình duyệt riêng cùng mở một dự án có sẵn các thẻ. */
 export async function twoPeople(page: Page, browser: Browser, cards: string[], prepare?: (guest: Page) => Promise<void>) {
   await signIn(page, undefined, "Chủ Nhóm");
   const ws = await post(page, "/workspaces", { name: "Nhóm thử" });
-  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
+  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Dự án thử" });
   const detail = await (await page.request.get(`/api/boards/${board.id}`)).json();
   for (const title of cards) await post(page, `/columns/${detail.columns[0].id}/cards`, { title });
   const { url } = await post(page, `/workspaces/${ws.id}/invites`, { role: "member", days: 1 });

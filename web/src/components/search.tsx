@@ -81,7 +81,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       />
       <p role="status" className={clsx("text-muted-foreground", (hits.length === 0 || error) && "mt-3")}>
         {error ? messageOf(error)
-          : !typed ? "Tìm trong mọi bảng của bạn. Không cần gõ dấu."
+          : !typed ? "Tìm trong mọi dự án của bạn. Không cần gõ dấu."
           : hits.length > 0 ? <span className="sr-only">{hits.length} kết quả</span>
           : settled && data ? `Không có thẻ nào khớp với “${typed}”.` : "Đang tìm…"}
       </p>

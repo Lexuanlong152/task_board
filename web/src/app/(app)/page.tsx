@@ -43,16 +43,16 @@ export default function HomePage() {
       <h1 className="mb-6 text-2xl font-semibold">Dành cho bạn</h1>
       {workspaces.data.length === 0 ? (
         <div className="grid justify-items-start gap-4 rounded-lg border border-line bg-surface p-6">
-          <p>Bạn chưa thuộc nhóm nào. Tạo một nhóm để bắt đầu lập bảng công việc.</p>
+          <p>Bạn chưa thuộc nhóm nào. Tạo một nhóm để bắt đầu dự án đầu tiên.</p>
           <Button onClick={() => setCreating(true)}><Add aria-hidden className="size-4" /> Tạo nhóm</Button>
         </div>
       ) : (
         <>
           <section aria-labelledby="boards">
-            <h2 id="boards" className="mb-3 text-base font-semibold">{opened ? "Bảng gần đây" : "Bảng của bạn"}</h2>
+            <h2 id="boards" className="mb-3 text-base font-semibold">{opened ? "Dự án gần đây" : "Dự án của bạn"}</h2>
             {shown.length > 0
               ? <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map((b) => <BoardTile key={b.id} board={b} note={b.workspaceName} />)}</ul>
-              : <p className="rounded-lg border border-line p-5 text-muted-foreground">Chưa có bảng nào. Chọn nhóm ở thanh bên rồi tạo bảng đầu tiên.</p>}
+              : <p className="rounded-lg border border-line p-5 text-muted-foreground">Chưa có dự án nào. Chọn nhóm ở thanh bên rồi tạo dự án đầu tiên.</p>}
           </section>
           <Tabs.Root defaultValue="assigned" className="mt-10">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-3">

@@ -45,7 +45,7 @@ export function CreateMenu({ onCreateWorkspace }: { onCreateWorkspace: () => voi
     <>
       <Menu trigger={<Button aria-label="Tạo" className="max-sm:px-2.5!"><Add aria-hidden className="size-4.5" /> <span className="max-sm:hidden">Tạo</span></Button>}>
         <MenuItem icon={<TaskSquare />} disabled={!board} onSelect={() => setCreating("card")}>Tạo thẻ</MenuItem>
-        <MenuItem icon={<Kanban />} disabled={!workspace} onSelect={() => setCreating("board")}>Tạo bảng</MenuItem>
+        <MenuItem icon={<Kanban />} disabled={!workspace} onSelect={() => setCreating("board")}>Tạo dự án</MenuItem>
         <MenuItem icon={<People />} onSelect={onCreateWorkspace}>Tạo nhóm</MenuItem>
       </Menu>
       {creating === "card" && board && (
@@ -77,12 +77,12 @@ function CreateCardDialog({ options, initial, onClose }: { options: { value: str
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
         <Field label="Tiêu đề" name="title" maxLength={200} autoFocus autoComplete="off" error={form.fields.title} />
         <div className="grid gap-1.5">
-          <Label htmlFor={`${id}-board`}>Bảng</Label>
+          <Label htmlFor={`${id}-board`}>Dự án</Label>
           <Choice id={`${id}-board`} value={boardId} onValueChange={setBoardId} options={options} />
         </div>
         {columns.length > 0
           ? <SelectField key={boardId} label="Cột" name="column" options={columns.map((c) => ({ value: c.id, label: c.name }))} />
-          : <p role="status" className="text-muted-foreground">{data ? "Bảng này chưa có cột nào. Hãy thêm cột trước." : error ? error.message : "Đang tải các cột…"}</p>}
+          : <p role="status" className="text-muted-foreground">{data ? "Dự án này chưa có cột nào. Hãy thêm cột trước." : error ? error.message : "Đang tải các cột…"}</p>}
         <FormError>{form.message}</FormError>
         <div className="flex justify-end gap-2">
           <Button look="secondary" onClick={onClose}>Hủy</Button>
@@ -104,14 +104,14 @@ export function CreateBoardDialog({ workspaces, initial, onClose }: { workspaces
     router.push(`/boards/${board.id}`);
   });
   return (
-    <Dialog title="Tạo bảng" onClose={onClose}>
+    <Dialog title="Tạo dự án" onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
-        <Field label="Tên bảng" name="name" maxLength={80} autoFocus autoComplete="off" error={form.fields.name} />
+        <Field label="Tên dự án" name="name" maxLength={80} autoFocus autoComplete="off" error={form.fields.name} />
         {workspaces.length > 1 && <SelectField label="Nhóm" name="workspace" defaultValue={initial} options={workspaces.map((w) => ({ value: w.id, label: w.name }))} />}
         <FormError>{form.message}</FormError>
         <div className="flex justify-end gap-2">
           <Button look="secondary" onClick={onClose}>Hủy</Button>
-          <Button type="submit" pending={form.pending}>Tạo bảng</Button>
+          <Button type="submit" pending={form.pending}>Tạo dự án</Button>
         </div>
       </form>
     </Dialog>

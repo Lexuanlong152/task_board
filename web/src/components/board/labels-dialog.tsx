@@ -11,7 +11,7 @@ import { LabelChip } from "./card-tile";
 
 type Values = { name: string; color: string };
 
-/** Nơi duy nhất tạo, sửa và xóa nhãn của bảng, dành cho chủ nhóm. Trong thẻ chỉ chọn nhãn có sẵn. */
+/** Nơi duy nhất tạo, sửa và xóa nhãn của bảng, dành cho chủ nhóm và quản trị viên. Trong thẻ chỉ chọn nhãn có sẵn. */
 export function LabelsDialog({ board, actions, onClose }: { board: Board; actions: BoardActions; onClose: () => void }) {
   const [created, setCreated] = useState(0);
   const [editing, setEditing] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function LabelsDialog({ board, actions, onClose }: { board: Board; action
           setCreated((n) => n + 1);
         }}
       />
-      <h3 className="mt-6 mb-2 font-semibold">Nhãn của bảng</h3>
+      <h3 className="mt-6 mb-2 font-semibold">Nhãn của dự án</h3>
       {board.labels.length === 0 && <p className="text-muted-foreground">Chưa có nhãn nào. Nhãn tạo ở đây sẽ hiện trong thẻ để mọi người chọn.</p>}
       <ul className="grid grid-cols-1 gap-2">
         {board.labels.map((label) => {
@@ -62,7 +62,7 @@ export function LabelsDialog({ board, actions, onClose }: { board: Board; action
       </ul>
       {deleting && (
         <ConfirmDialog title="Xóa nhãn" action="Xóa nhãn" onClose={() => setDeleting(null)} onConfirm={() => actions.submit("DELETE", `/labels/${deleting.id}`)}>
-          <p className="break-words">Nhãn <strong className="font-semibold">{deleting.name}</strong> sẽ bị gỡ khỏi mọi thẻ trong bảng. Không thể khôi phục.</p>
+          <p className="break-words">Nhãn <strong className="font-semibold">{deleting.name}</strong> sẽ bị gỡ khỏi mọi thẻ trong dự án. Không thể khôi phục.</p>
         </ConfirmDialog>
       )}
     </Dialog>

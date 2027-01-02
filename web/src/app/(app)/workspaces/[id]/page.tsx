@@ -51,12 +51,12 @@ export default function WorkspacePage() {
       <div className="grid gap-10 md:grid-cols-[1fr_17rem]">
         <section aria-labelledby="boards">
           <div className="mb-3 flex min-h-9 items-center justify-between">
-            <h2 id="boards" className="text-base font-semibold">Bảng</h2>
-            {canManage && <Button onClick={() => setCreating(true)}><Add aria-hidden className="size-4" /> Tạo bảng</Button>}
+            <h2 id="boards" className="text-base font-semibold">Dự án</h2>
+            {canManage && <Button onClick={() => setCreating(true)}><Add aria-hidden className="size-4" /> Tạo dự án</Button>}
           </div>
           {active.length === 0 && (
             <p className="rounded-lg border border-line bg-surface p-5 text-muted-foreground">
-              {canManage ? "Chưa có bảng nào. Bảng mới có sẵn ba cột: Cần làm, Đang làm, Xong." : "Chưa có bảng nào. Chủ nhóm hoặc quản trị viên có thể tạo bảng."}
+              {canManage ? "Chưa có dự án nào. Dự án mới có sẵn ba cột: Cần làm, Đang làm, Xong." : "Chưa có dự án nào. Chủ nhóm hoặc quản trị viên có thể tạo dự án."}
             </p>
           )}
           <ul className="grid gap-3 sm:grid-cols-2">
@@ -66,7 +66,7 @@ export default function WorkspacePage() {
           </ul>
           {archived.length > 0 && (
             <details className="mt-6">
-              <summary className="cursor-pointer text-muted-foreground hover:text-ink">Bảng đã lưu trữ ({archived.length})</summary>
+              <summary className="cursor-pointer text-muted-foreground hover:text-ink">Dự án đã lưu trữ ({archived.length})</summary>
               <ul className="mt-2 divide-y divide-line">
                 {archived.map((b) => (
                   <li key={b.id} className="flex items-center justify-between gap-3 py-2">
@@ -89,7 +89,7 @@ export default function WorkspacePage() {
             void client.invalidateQueries({ queryKey: keys.workspaces });
           }}
         >
-          Toàn bộ {boards.length} bảng cùng mọi thẻ trong nhóm sẽ bị xóa với tất cả thành viên. Không thể khôi phục.
+          Toàn bộ {boards.length} dự án cùng mọi thẻ trong nhóm sẽ bị xóa với tất cả thành viên. Không thể khôi phục.
         </ConfirmDialog>
       )}
       {creating && (

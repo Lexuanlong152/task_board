@@ -4,7 +4,7 @@ import { choose as pick, mailLink, newEmail, pickAccount, post, signIn } from ".
 async function newWorkspace(page: Page) {
   const email = await signIn(page, newEmail(), "Chủ Nhóm");
   const ws = await post(page, "/workspaces", { name: "Đội Thiết kế" });
-  await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng chung" });
+  await post(page, `/workspaces/${ws.id}/boards`, { name: "Dự án chung" });
   await page.goto(`/workspaces/${ws.id}`);
   await expect(page.getByRole("heading", { name: "Đội Thiết kế" })).toBeVisible();
   return { email, id: ws.id as string };
