@@ -58,6 +58,20 @@
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
+  /* Mục <details> mở ra từ từ; trình duyệt cũ thì mở ngay như trước. */
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size 0.2s ease-out,
+      content-visibility 0.2s allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
