@@ -1,16 +1,37 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import clsx from "clsx";
+import { CloseCircle, Kanban, Logout, SidebarLeft, User } from "iconsax-reactjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Dialog as RadixDialog } from "radix-ui";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Avatar, Loading, LoadError, Menu, MenuItem } from "@/components/ui";
-import { api, ApiError, messageOf } from "@/lib/api";
+import { Avatar, IconButton, Loading, LoadError, Menu, MenuItem } from "@/components/common";
+import { CreateMenu, CreateWorkspaceDialog } from "@/components/create";
+import { Bell } from "@/components/notifications";
+import { SearchButton } from "@/components/search";
+import { SidebarNav } from "@/components/sidebar";
+import { api, ApiError, messageOf, type Me } from "@/lib/api";
 import { useMe } from "@/lib/data";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+export default function AppLayout({ children }: { children: ReactNode }) {
   const me = useMe();
+  if (!me.data) {
+    const leaving = me.error instanceof ApiError && me.error.status === 401;
+    return me.error && !leaving ? <LoadError error={me.error} retry={me.refetch} /> : <Loading />;
+  }
+  return <Shell me={me.data}>{children}</Shell>;
+}
+
+const hiddenKey = "sidebar.hidden";
+
+/** Chỉ được vẽ ở trình duyệt, sau khi đã có người dùng, nên đọc thẳng localStorage được. */
+function Shell({ me, children }: { me: Me; children: ReactNode }) {
+  const router = useRouter();
+  const [hidden, setHidden] = useState(() => localStorage.getItem(hiddenKey) === "1");
+  const [drawer, setDrawer] = useState(false); // màn hình nhỏ: thanh bên trượt ra đè lên trang
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
 
   async function logout() {
     try {
@@ -22,28 +43,76 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       toast.error(messageOf(error));
     }
   }
-
-  if (!me.data) {
-    const leaving = me.error instanceof ApiError && me.error.code === "unauthorized";
-    return me.error && !leaving ? <LoadError error={me.error} retry={me.refetch} /> : <Loading />;
+  function toggle() {
+    localStorage.setItem(hiddenKey, hidden ? "0" : "1");
+    setHidden(!hidden);
   }
+  const createWorkspace = () => {
+    setDrawer(false);
+    setCreatingWorkspace(true);
+  };
+
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="flex h-13 shrink-0 items-center justify-between bg-brand-dark px-4 text-white sm:px-6">
-        <Link href="/" className="rounded-sm text-base font-semibold focus-visible:outline-white">Task Board</Link>
-        <Menu
-          trigger={
-            <button type="button" aria-label="Tài khoản" className="flex items-center gap-2.5 rounded-md py-1 pl-2 hover:bg-white/10 focus-visible:outline-white">
-              <span className="hidden max-w-48 truncate sm:block">{me.data.name}</span>
-              <Avatar user={me.data} className="size-8 text-xs" />
-            </button>
-          }
-        >
-          <MenuItem icon={<UserRound />} onSelect={() => router.push("/profile")}>Hồ sơ</MenuItem>
-          <MenuItem icon={<LogOut />} onSelect={logout}>Đăng xuất</MenuItem>
-        </Menu>
-      </header>
-      <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+    <div className="flex h-dvh">
+      {!hidden && (
+        <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-surface max-lg:hidden">
+          <div className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></div>
+          <div className="min-h-0 flex-1 overflow-y-auto"><SidebarNav onCreateWorkspace={createWorkspace} /></div>
+        </aside>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-4">
+          <div className="flex shrink-0 items-center gap-2">
+            <IconButton label={hidden ? "Hiện thanh bên" : "Ẩn thanh bên"} aria-expanded={!hidden} onClick={toggle} className="size-9! max-lg:hidden"><SidebarLeft className="size-5" /></IconButton>
+            <IconButton label="Mở thanh bên" onClick={() => setDrawer(true)} className="size-9! lg:hidden"><SidebarLeft className="size-5" /></IconButton>
+            {/* Logo nằm trên thanh bên; không thấy thanh bên thì logo chuyển sang đây, sau một vạch ngăn. */}
+            <div className={clsx("flex items-center gap-2", !hidden && "lg:hidden")}>
+              <span aria-hidden className="h-5 w-px bg-line max-sm:hidden" />
+              <Logo short />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:justify-center">
+            <SearchButton />
+            <CreateMenu onCreateWorkspace={createWorkspace} />
+          </div>
+          <div className="flex shrink-0 items-center justify-end gap-1.5">
+            <Bell />
+            <Menu trigger={<button type="button" aria-label="Tài khoản" className="rounded-full"><Avatar user={me} className="size-8 text-xs" /></button>}>
+              <div className="mb-1 max-w-64 border-b border-line px-2.5 pt-1.5 pb-2.5">
+                <p className="truncate font-semibold">{me.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{me.email}</p>
+              </div>
+              <MenuItem icon={<User />} onSelect={() => router.push("/profile")}>Hồ sơ</MenuItem>
+              <MenuItem icon={<Logout />} onSelect={logout}>Đăng xuất</MenuItem>
+            </Menu>
+          </div>
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+      </div>
+      <RadixDialog.Root open={drawer} onOpenChange={setDrawer}>
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/50 lg:hidden" />
+          <RadixDialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] animate-in flex-col bg-surface shadow-lift outline-none slide-in-from-left lg:hidden">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+              <Logo onClick={() => setDrawer(false)} />
+              <RadixDialog.Close asChild><IconButton label="Đóng"><CloseCircle className="size-5" /></IconButton></RadixDialog.Close>
+            </div>
+            <RadixDialog.Title className="sr-only">Lối tắt</RadixDialog.Title>
+            <div className="min-h-0 flex-1 overflow-y-auto"><SidebarNav onNavigate={() => setDrawer(false)} onCreateWorkspace={createWorkspace} /></div>
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
+      {creatingWorkspace && <CreateWorkspaceDialog onClose={() => setCreatingWorkspace(false)} />}
     </div>
+  );
+}
+
+/** `short`: màn hình điện thoại chỉ hiện hình, nhường chỗ cho các nút. */
+function Logo({ short, onClick }: { short?: boolean; onClick?: () => void }) {
+  return (
+    <Link href="/" aria-label="Task Board" onClick={onClick} className="flex items-center gap-2 rounded-md px-1 text-base font-semibold">
+      <span className="flex size-7 items-center justify-center rounded-md bg-brand text-white"><Kanban aria-hidden variant="Bold" className="size-4.5" /></span>
+      <span className={short ? "max-sm:hidden" : undefined}>Task Board</span>
+    </Link>
   );
 }

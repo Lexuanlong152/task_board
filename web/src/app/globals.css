@@ -1,28 +1,52 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @theme {
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
 
-  --color-canvas: #edf2ee;
-  --color-well: #dfe8e2;
+  --color-canvas: #f5f7f6;
+  --color-well: #eef2f0;
   --color-surface: #ffffff;
-  --color-line: #cbd7cf;
+  --color-line: #dbe2de;
   --color-ink: #15251e;
-  --color-muted: #51635a;
   --color-brand: #1d6a50;
   --color-brand-dark: #113b2e;
   --color-danger: #b3261e;
+  /* Màu biểu đồ, đã kiểm tra là người mù màu vẫn phân biệt được với nhau và với màu danger. */
+  --color-chart-done: #1d8a63;
+  --color-chart-new: #c67d14;
+
+  /* Tên màu mà các thành phần shadcn/ui dùng, trỏ về bảng màu ở trên. */
+  --color-background: var(--color-surface);
+  --color-foreground: var(--color-ink);
+  --color-popover: var(--color-surface);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: #ffffff;
+  --color-muted: var(--color-well);
+  --color-muted-foreground: #51635a;
+  --color-accent: var(--color-canvas);
+  --color-accent-foreground: var(--color-ink);
+  --color-destructive: var(--color-danger);
+  --color-border: var(--color-line);
+  --color-input: #b7c3bc;
+  --color-ring: var(--color-brand);
 
   --shadow-card: 0 1px 2px rgb(17 59 46 / 0.14);
   --shadow-lift: 0 12px 28px rgb(17 59 46 / 0.24);
 }
 
 @layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
   :root {
     color-scheme: light;
   }
   body {
-    background: var(--color-canvas);
+    background: var(--color-surface);
     color: var(--color-ink);
   }
   button:not(:disabled),

@@ -1,14 +1,21 @@
 "use client";
 
-import { Archive } from "lucide-react";
+import { ArchiveBox } from "iconsax-reactjs";
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { Board, Card, CardConflict, CardPatch, Priority } from "@/lib/api";
 import type { BoardActions } from "@/lib/data";
 import { labelColors, priorityNames } from "@/lib/format";
 import { cardsIn } from "@/lib/order";
-import { Button, Dialog, inputStyle } from "../ui";
+import { Button, Choice, Dialog } from "../common";
+import { DatePicker } from "../date-picker";
+import { Label } from "../ui/label";
+import { Textarea } from "../ui/textarea";
+import { archivedColumn, BadgeChoice, columnOptions, priorityOptions } from "./badge-choice";
+import { CardDetailsSections } from "./card-details";
 import { LabelChip } from "./card-tile";
 import { LabelPicker } from "./label-picker";
+
+const unassigned = "none"; // ô chọn của Radix không nhận giá trị rỗng
 
 type Props = {
   card: Card; board: Board; canEdit: boolean; actions: BoardActions;
@@ -20,7 +27,6 @@ type Draft = { base: Card; text: string };
 export function CardDialog({ card, board, canEdit, actions, conflict, clearConflict, onClose }: Props) {
   const [title, setTitle] = useState<Draft | null>(null);
   const [description, setDescription] = useState<Draft | null>(null);
-  const [date, setDate] = useState<string | null>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const save = (patch: CardPatch, base = card) => void actions.saveCard(base, patch);
 
@@ -45,7 +51,20 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
   const column = board.columns.find((c) => c.id === card.columnId);
 
   return (
-    <Dialog title={card.title} hideTitle wide onClose={close}>
+    <Dialog
+      title={card.title} size="xl" onClose={close}
+      header={
+        <Textarea
+          ref={titleInput} aria-label="Tiêu đề" rows={1} maxLength={200} readOnly={!canEdit}
+          value={title?.text ?? card.title}
+          onFocus={() => canEdit && setTitle({ base: card, text: card.title })}
+          onChange={(e) => setTitle((d) => ({ base: d?.base ?? card, text: e.target.value }))}
+          onBlur={saveTitle}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
+          className="-ml-2 block min-h-0 w-[calc(100%+0.5rem)] resize-none border-transparent bg-transparent px-2 py-1 text-xl leading-snug font-semibold shadow-none hover:bg-canvas read-only:hover:bg-transparent md:text-xl"
+        />
+      }
+    >
       {conflict && (
         <ConflictNotice
           conflict={conflict} board={board}
@@ -53,89 +72,73 @@ export function CardDialog({ card, board, canEdit, actions, conflict, clearConfl
           onDiscard={clearConflict}
         />
       )}
-      <textarea
-        ref={titleInput} aria-label="Tiêu đề" rows={1} maxLength={200} readOnly={!canEdit}
-        value={title?.text ?? card.title}
-        onFocus={() => canEdit && setTitle({ base: card, text: card.title })}
-        onChange={(e) => setTitle((d) => ({ base: d?.base ?? card, text: e.target.value }))}
-        onBlur={saveTitle}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
-        className="-ml-2 field-sizing-content w-[calc(100%-2.5rem)] resize-none rounded-md px-2 py-1 text-xl leading-snug font-semibold hover:bg-canvas read-only:hover:bg-transparent"
-      />
-      <div className="mt-4 grid gap-6 sm:grid-cols-[1fr_14rem]">
-        <div className="grid content-start gap-5">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,1fr)_16rem] sm:gap-8">
+        <div className="grid grid-cols-1 content-start gap-5">
           <div>
-            <p className="mb-1.5 font-medium">Nhãn</p>
+            <p className="mb-1.5 leading-none font-medium">Nhãn</p>
             <div className="flex flex-wrap items-center gap-1.5">
               {labels.map((l) => <LabelChip key={l.id} {...l} />)}
-              {!canEdit && labels.length === 0 && <span className="text-muted">Không có</span>}
-              {canEdit && <LabelPicker board={board} selected={card.labelIds} actions={actions} onChange={(labelIds) => save({ labelIds })} />}
+              {!canEdit && labels.length === 0 && <span className="text-muted-foreground">Không có</span>}
+              {canEdit && <LabelPicker board={board} selected={card.labelIds} onChange={(labelIds) => save({ labelIds })} />}
             </div>
           </div>
           <Labelled label="Mô tả">
             {(id) => (
-              <textarea
+              <Textarea
                 id={id} readOnly={!canEdit} maxLength={20_000}
                 placeholder={canEdit ? "Thêm mô tả: bối cảnh, việc cần làm, khi nào thì xong" : "Chưa có mô tả"}
                 value={description?.text ?? card.description}
                 onFocus={() => canEdit && setDescription({ base: card, text: card.description })}
                 onChange={(e) => setDescription((d) => ({ base: d?.base ?? card, text: e.target.value }))}
                 onBlur={saveDescription}
-                className={`${inputStyle} field-sizing-content max-h-96 min-h-36 resize-none py-2 leading-relaxed`}
+                className="max-h-96 min-h-36 resize-none leading-relaxed"
               />
             )}
           </Labelled>
+          <CardDetailsSections card={card} board={board} canEdit={canEdit} actions={actions} />
         </div>
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-4 sm:sticky sm:top-0 sm:self-start">
           <Labelled label="Cột">
             {(id) => (
-              <select
-                id={id} disabled={!canEdit} value={card.columnId} className={inputStyle}
-                onChange={(e) => {
+              <BadgeChoice
+                id={id} disabled={!canEdit} value={card.columnId}
+                options={[...columnOptions(board.columns), ...(column ? [] : [archivedColumn(card.columnId)])]}
+                onChange={(columnId) => {
                   const all = cardsIn(board.cards, card.columnId);
                   const from = { columnId: card.columnId, afterId: all[all.findIndex((c) => c.id === card.id) - 1]?.id ?? null };
-                  void actions.moveCard(card.id, from, { columnId: e.target.value, afterId: cardsIn(board.cards, e.target.value).at(-1)?.id ?? null });
+                  void actions.moveCard(card.id, from, { columnId, afterId: cardsIn(board.cards, columnId).at(-1)?.id ?? null });
                 }}
-              >
-                {board.columns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                {!column && <option value={card.columnId}>Cột đã lưu trữ</option>}
-              </select>
+              />
             )}
           </Labelled>
           <Labelled label="Người phụ trách">
             {(id) => (
-              <select id={id} disabled={!canEdit} value={card.assigneeId ?? ""} onChange={(e) => save({ assigneeId: e.target.value || null })} className={inputStyle}>
-                <option value="">Chưa giao</option>
-                {board.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+              <Choice
+                id={id} disabled={!canEdit} value={card.assigneeId ?? unassigned}
+                options={[{ value: unassigned, label: "Chưa giao" }, ...board.members.map((m) => ({ value: m.id, label: m.name }))]}
+                onValueChange={(value) => save({ assigneeId: value === unassigned ? null : value })}
+              />
             )}
           </Labelled>
           <Labelled label="Hạn chót">
             {(id) => (
               <>
-                <input
-                  id={id} type="date" min="2000-01-01" max="2100-12-31" readOnly={!canEdit} value={date ?? card.dueDate ?? ""} className={inputStyle}
-                  onChange={(e) => {
-                    setDate(e.target.value);
-                    // Khi đang gõ dở năm, giá trị chưa hợp lệ nên chưa lưu.
-                    if (e.target.value && e.target.validity.valid && e.target.value !== card.dueDate) save({ dueDate: e.target.value });
-                  }}
-                  onBlur={() => setDate(null)}
-                />
-                {canEdit && card.dueDate && <button type="button" onClick={() => save({ dueDate: null })} className="justify-self-start text-muted underline hover:text-ink">Xóa hạn chót</button>}
+                <DatePicker id={id} label="Hạn chót" disabled={!canEdit} value={card.dueDate} onChange={(dueDate) => save({ dueDate })} />
+                {canEdit && card.dueDate && <button type="button" onClick={() => save({ dueDate: null })} className="justify-self-start text-muted-foreground underline hover:text-ink">Xóa hạn chót</button>}
               </>
             )}
           </Labelled>
           <Labelled label="Mức ưu tiên">
             {(id) => (
-              <select id={id} disabled={!canEdit} value={card.priority} onChange={(e) => save({ priority: e.target.value as Priority })} className={inputStyle}>
-                {Object.entries(priorityNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-              </select>
+              <BadgeChoice
+                id={id} disabled={!canEdit} value={card.priority} options={priorityOptions}
+                onChange={(value) => save({ priority: value as Priority })}
+              />
             )}
           </Labelled>
           {canEdit && (
             <Button look="secondary" className="justify-self-start" onClick={() => { void actions.archiveCard(card.id); clearConflict(); onClose(); }}>
-              <Archive aria-hidden className="size-4" /> Lưu trữ thẻ
+              <ArchiveBox aria-hidden className="size-4" /> Lưu trữ thẻ
             </Button>
           )}
         </div>
@@ -148,7 +151,7 @@ function Labelled({ label, children }: { label: string; children: (id: string) =
   const id = useId();
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={id} className="font-medium">{label}</label>
+      <Label htmlFor={id}>{label}</Label>
       {children(id)}
     </div>
   );
@@ -170,7 +173,7 @@ function describe(key: keyof CardPatch, source: CardPatch, board: Board): string
 
 function ConflictNotice({ conflict, board, onOverwrite, onDiscard }: { conflict: CardConflict; board: Board; onOverwrite: () => void; onDiscard: () => void }) {
   return (
-    <section role="alert" className="mt-8 mb-4 grid gap-3 rounded-md bg-amber-100 p-4 text-amber-950">
+    <section role="alert" className="mb-5 grid gap-3 rounded-md bg-amber-100 p-4 text-amber-950">
       <p className="font-semibold">Người khác vừa sửa đúng chỗ này nên thay đổi của bạn chưa được lưu.</p>
       {(Object.keys(conflict.patch) as (keyof CardPatch)[]).map((key) => (
         <dl key={key} className="grid gap-3 sm:grid-cols-2">

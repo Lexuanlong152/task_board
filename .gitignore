@@ -4,5 +4,7 @@ node_modules/
 .env.local
 api/uploads/
 api/bin/
+deploy/backups/
+deploy/.deploy.lock
 web/test-results/
 web/playwright-report/

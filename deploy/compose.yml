@@ -1,0 +1,83 @@
+# Chạy cả ứng dụng trên một máy chủ. Hướng dẫn: deploy/README.md
+name: taskboard
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" } # không giới hạn thì log ăn hết ổ đĩa
+
+services:
+  # Cửa vào duy nhất từ internet; tự xin và gia hạn chứng chỉ HTTPS.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes:
+      # Gắn cả thư mục: gắn riêng một tệp thì sau khi git thay tệp, container vẫn thấy bản cũ.
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+    depends_on: [web, api]
+    logging: *logging
+
+  web:
+    image: ${IMAGE_PREFIX:-ghcr.io/lexuanlong152/task_board}/web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    image: ${IMAGE_PREFIX:-ghcr.io/lexuanlong152/task_board}/api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      APP_URL: https://${DOMAIN:?}
+      DATABASE_URL: postgres://taskboard:${DB_PASSWORD:?}@db:5432/taskboard?sslmode=disable
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      SMTP_ADDR: ${SMTP_ADDR:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TIMEZONE: ${TIMEZONE:-}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: &database
+      POSTGRES_USER: taskboard
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: taskboard
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Qua TCP: lúc khởi tạo lần đầu, PostgreSQL chỉ nghe qua socket nên chưa tính là sẵn sàng.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "taskboard"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  # Chép database ra ./backups mỗi ngày, giữ 14 ngày.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      <<: *database
+      TZ: Asia/Ho_Chi_Minh
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
+    command: ["daily"]
+    volumes:
+      - ./backup:/scripts:ro
+      - ./backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:

@@ -8,7 +8,7 @@ import (
 	"log"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"taskboard/api/internal/authz"
 	"taskboard/api/internal/config"
@@ -16,26 +16,60 @@ import (
 	"taskboard/api/internal/store"
 )
 
-const password = "taskboard123"
-
 func main() {
 	if err := run(context.Background()); err != nil {
 		log.Fatal(err)
 	}
 }
 
+// addHistory tạo các thẻ đã xong và lưu trữ trong tám tuần qua, để trang thống kê có số liệu.
+func addHistory(ctx context.Context, pool *pgxpool.Pool, st *store.Store, boardID string, columns []store.BoardColumn, people []string) error {
+	for _, c := range []struct {
+		title         string
+		who           int
+		created, done int // số ngày trước hôm nay
+	}{
+		{"Khảo sát ứng dụng của đối thủ", 0, 54, 49}, {"Vẽ luồng đặt lịch", 1, 53, 46},
+		{"Chọn tên miền", 0, 47, 45}, {"Dựng dự án và CI", 1, 46, 40}, {"Bảng màu và kiểu chữ", 2, 44, 38},
+		{"API danh sách dịch vụ", 1, 40, 33}, {"Trang chủ", 2, 38, 31}, {"Đăng nhập bằng số điện thoại", 1, 36, 26},
+		{"Sửa lỗi hiện sai giờ trên iPhone", 2, 30, 28}, {"API khung giờ trống", 1, 29, 19}, {"Trang chi tiết dịch vụ", 2, 27, 18},
+		{"Nhập danh sách nhân viên từ Excel", 1, 22, 12}, {"Viết hướng dẫn cho chủ salon", 0, 19, 11}, {"Tối ưu ảnh dịch vụ", 2, 15, 10},
+		{"Khóa tài khoản sau 5 lần nhập sai mã", 1, 13, 5}, {"Thông báo khi khách hủy lịch", 2, 12, 4},
+	} {
+		card, err := st.CreateCard(ctx, boardID, columns[0].ID, people[0], c.title)
+		if err != nil {
+			return err
+		}
+		if _, err := st.MoveCard(ctx, boardID, card.ID, people[c.who], columns[2].ID, nil); err != nil {
+			return err
+		}
+		if err := st.SetCardArchived(ctx, boardID, card.ID, people[c.who], true); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `UPDATE cards SET created_at = now() - make_interval(days => $2), updated_at = now() - make_interval(days => $3),
+			archived_at = now() - make_interval(days => $3) WHERE id = $1`, card.ID, c.created, c.done); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `UPDATE activity_logs SET created_at = now() - make_interval(days => CASE action WHEN 'card.created' THEN $2::int ELSE $3::int END)
+			WHERE card_id = $1`, card.ID, c.created, c.done); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func run(ctx context.Context) error {
-	pool, err := database.Open(ctx, config.Load().DatabaseURL)
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 	st := store.New(pool)
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return err
-	}
 	people := []struct {
 		email, name string
 		role        authz.Role
@@ -47,7 +81,7 @@ func run(ctx context.Context) error {
 	}
 	ids := make([]string, len(people))
 	for i, p := range people {
-		user, err := st.CreateUser(ctx, p.email, p.name, string(hash))
+		user, err := st.CreateUser(ctx, p.email, p.name)
 		if errors.Is(err, store.ErrEmailTaken) {
 			fmt.Println("Dữ liệu mẫu đã có sẵn, không tạo thêm.")
 			return nil
@@ -86,6 +120,10 @@ func run(ctx context.Context) error {
 		labels[l.name] = label.ID
 	}
 
+	if err := addHistory(ctx, pool, st, boardID, columns, ids); err != nil {
+		return err
+	}
+
 	const nobody = -1
 	const noDue = -1000
 	cards := []struct {
@@ -104,11 +142,13 @@ func run(ctx context.Context) error {
 		{2, "Thiết kế cơ sở dữ liệu lịch hẹn", "", 0, -6, "medium", []string{"API"}},
 		{2, "Chọn cổng thanh toán", "", 0, noDue, "none", []string{"Nghiên cứu"}},
 	}
+	cardIDs := map[string]string{}
 	for _, c := range cards {
 		card, err := st.CreateCard(ctx, boardID, columns[c.column].ID, ids[0], c.title)
 		if err != nil {
 			return err
 		}
+		cardIDs[c.title] = card.ID
 		patch := store.CardPatch{Version: card.Version, Description: &c.description, Priority: &c.priority}
 		if c.assignee != nobody {
 			assignee := &ids[c.assignee]
@@ -129,7 +169,33 @@ func run(ctx context.Context) error {
 		}
 	}
 
-	fmt.Println("Đã tạo dữ liệu mẫu. Mật khẩu chung:", password)
+	reminder := cardIDs["Gửi email nhắc lịch trước 24 giờ"]
+	for i, text := range []string{"Viết nội dung email", "Gửi thử tới Gmail và Outlook", "Thêm nút đổi lịch", "Thêm nút hủy lịch"} {
+		item, err := st.AddChecklistItem(ctx, boardID, reminder, ids[1], text)
+		if err != nil {
+			return err
+		}
+		if done := i < 2; done {
+			if err := st.UpdateChecklistItem(ctx, boardID, item.ID, ids[1], nil, &done); err != nil {
+				return err
+			}
+		}
+	}
+	clash := cardIDs["Trùng lịch khi hai khách đặt cùng một giờ"]
+	for _, c := range []struct {
+		author    int
+		mentioned []string
+		body      string
+	}{
+		{1, []string{ids[0]}, "<@" + ids[0] + "> lỗi do kiểm tra chỗ trống và lưu lịch hẹn là hai bước riêng. Mình sẽ thêm ràng buộc trong database."},
+		{0, []string{ids[1]}, "Đồng ý. <@" + ids[1] + "> nhớ thêm test hai người đặt cùng lúc nhé."},
+	} {
+		if _, err := st.AddComment(ctx, boardID, clash, ids[c.author], c.body, c.mentioned); err != nil {
+			return err
+		}
+	}
+
+	fmt.Println("Đã tạo dữ liệu mẫu. Chọn các tài khoản này ở trang đăng nhập của Google giả:")
 	for _, p := range people {
 		fmt.Printf("  %-18s %s (%s)\n", p.email, p.name, p.role)
 	}

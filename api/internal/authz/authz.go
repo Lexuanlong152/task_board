@@ -13,22 +13,28 @@ const (
 type Action int
 
 const (
-	ViewBoard       Action = iota // xem bảng
-	EditCards                     // tạo, sửa, kéo thẻ; quản lý cột và nhãn trong bảng
-	Comment                       // bình luận (giai đoạn 2)
-	ManageBoards                  // tạo, đổi tên, lưu trữ bảng
-	ManageMembers                 // mời, xóa thành viên (giai đoạn 2)
-	ManageWorkspace               // đổi vai trò, xóa nhóm (giai đoạn 2)
+	ViewBoard        Action = iota // xem bảng
+	EditCards                      // tạo, sửa, kéo thẻ; gắn nhãn có sẵn; quản lý cột
+	Comment                        // bình luận
+	ModerateComments               // xóa bình luận của người khác
+	DeleteForever                  // xóa vĩnh viễn cột và thẻ đã lưu trữ
+	ManageBoards                   // tạo, đổi tên, lưu trữ bảng
+	ManageMembers                  // mời, xóa thành viên
+	ManageLabels                   // tạo, sửa, xóa nhãn của bảng
+	ManageWorkspace                // đổi vai trò, xóa nhóm
 )
 
 // minimum là vai trò thấp nhất được phép làm từng hành động.
 var minimum = map[Action]Role{
-	ViewBoard:       Viewer,
-	EditCards:       Member,
-	Comment:         Member,
-	ManageBoards:    Admin,
-	ManageMembers:   Admin,
-	ManageWorkspace: Owner,
+	ViewBoard:        Viewer,
+	EditCards:        Member,
+	Comment:          Member,
+	ModerateComments: Admin,
+	DeleteForever:    Admin,
+	ManageBoards:     Admin,
+	ManageMembers:    Admin,
+	ManageLabels:     Admin,
+	ManageWorkspace:  Owner,
 }
 
 var rank = map[Role]int{Viewer: 1, Member: 2, Admin: 3, Owner: 4}
@@ -37,4 +43,21 @@ var rank = map[Role]int{Viewer: 1, Member: 2, Admin: 3, Owner: 4}
 func (r Role) Can(a Action) bool {
 	min, ok := minimum[a]
 	return ok && rank[r] >= rank[min]
+}
+
+// CanInvite: mời quản trị viên cũng là trao quyền, nên chỉ chủ nhóm làm được. Không ai được
+// mời thẳng làm chủ nhóm.
+func (r Role) CanInvite(as Role) bool {
+	switch as {
+	case Member, Viewer:
+		return r.Can(ManageMembers)
+	case Admin:
+		return r.Can(ManageWorkspace)
+	}
+	return false
+}
+
+// CanRemove: quản trị viên chỉ xóa được người có vai trò thấp hơn, chủ nhóm xóa được mọi người.
+func (r Role) CanRemove(target Role) bool {
+	return r.Can(ManageMembers) && (r == Owner || rank[r] > rank[target])
 }

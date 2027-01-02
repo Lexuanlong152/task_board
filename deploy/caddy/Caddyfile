@@ -1,0 +1,16 @@
+{$DOMAIN} {
+	encode
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		?X-Content-Type-Options nosniff
+	}
+	# Đi thẳng tới API, không vòng qua Next: nhanh hơn, và WebSocket cùng file lớn không qua thêm một chặng.
+	handle /api/* {
+		reverse_proxy api:8090
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

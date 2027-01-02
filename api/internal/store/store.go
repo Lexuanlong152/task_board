@@ -15,12 +15,18 @@ import (
 
 var (
 	ErrNotFound       = errors.New("not found")
-	ErrEmailTaken     = errors.New("email already registered")
-	ErrInvalidToken   = errors.New("invalid or expired token")
+	ErrEmailTaken     = errors.New("email belongs to another account")
 	ErrStale          = errors.New("board changed since the client loaded it")
 	ErrColumnArchived = errors.New("column is archived")
+	ErrNotArchived    = errors.New("only archived items can be deleted")
 	ErrNotMember      = errors.New("assignee is not a workspace member")
 	ErrUnknownLabel   = errors.New("label does not belong to the board")
+	ErrInvalidInvite  = errors.New("invalid or expired invite")
+	ErrInviteEmail    = errors.New("invite was sent to another email")
+	ErrAlreadyMember  = errors.New("already a workspace member")
+	ErrLastOwner      = errors.New("workspace needs at least one owner")
+	ErrTooManyFiles   = errors.New("card has too many attachments")
+	ErrForbidden      = errors.New("role does not allow this action")
 )
 
 // ConflictError báo thẻ đã bị người khác sửa; Current là bản mới nhất.
@@ -89,6 +95,10 @@ const (
 	Column    Resource = "column"
 	CardRes   Resource = "card"
 	LabelRes  Resource = "label"
+
+	ChecklistRes  Resource = "checklist item"
+	CommentRes    Resource = "comment"
+	AttachmentRes Resource = "attachment"
 )
 
 const boardAccess = `SELECT b.workspace_id, b.id::text, m.role, b.archived_at IS NOT NULL
@@ -100,6 +110,10 @@ var accessQueries = map[Resource]string{
 	Column:    boardAccess + `JOIN board_columns x ON x.board_id = b.id WHERE x.id = $1`,
 	CardRes:   boardAccess + `JOIN cards x ON x.board_id = b.id WHERE x.id = $1`,
 	LabelRes:  boardAccess + `JOIN labels x ON x.board_id = b.id WHERE x.id = $1`,
+
+	ChecklistRes:  boardAccess + `JOIN cards c ON c.board_id = b.id JOIN checklist_items x ON x.card_id = c.id WHERE x.id = $1`,
+	CommentRes:    boardAccess + `JOIN cards c ON c.board_id = b.id JOIN comments x ON x.card_id = c.id WHERE x.id = $1`,
+	AttachmentRes: boardAccess + `JOIN cards c ON c.board_id = b.id JOIN attachments x ON x.card_id = c.id WHERE x.id = $1`,
 }
 
 // Access trả về ErrNotFound cả khi tài nguyên tồn tại nhưng người dùng không thuộc nhóm,

@@ -1,26 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { choose, newEmail, pickAccount, post, signIn } from "./helpers";
 
-const password = "mat-khau-dai";
-const newEmail = () => `e2e-${crypto.randomUUID()}@test.local`;
-
-async function register(page: Page, email = newEmail()) {
-  await page.goto("/register");
-  await page.getByLabel("Tên của bạn").fill("Vũ Minh Khoa");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(password);
-  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-  await expect(page.getByRole("heading", { name: "Nhóm của bạn" })).toBeVisible();
-  return email;
-}
-
-/** Tạo bảng qua API cho nhanh; phần tạo bằng giao diện có test riêng. */
+/** Tạo dự án qua API cho nhanh; phần tạo bằng giao diện có test riêng. */
 async function newBoard(page: Page, cards: string[] = []) {
-  await register(page);
-  const post = async (path: string, data: object) => (await page.request.post(`/api${path}`, { data })).json();
-  const ws = await post("/workspaces", { name: "Nhóm thử" });
-  const board = await post(`/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
+  await signIn(page);
+  const ws = await post(page, "/workspaces", { name: "Nhóm thử" });
+  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Dự án thử" });
   const detail = await (await page.request.get(`/api/boards/${board.id}`)).json();
-  for (const title of cards) await post(`/columns/${detail.columns[0].id}/cards`, { title });
+  for (const title of cards) await post(page, `/columns/${detail.columns[0].id}/cards`, { title });
   await page.goto(`/boards/${board.id}`);
   await expect(column(page, "Cần làm")).toBeVisible();
 }
@@ -45,47 +32,60 @@ async function drag(page: Page, from: Locator, to: Locator, at: "top" | "bottom"
 
 const saved = (page: Page, part: string) => page.waitForResponse((r) => r.url().includes(part) && r.request().method() !== "GET" && r.ok());
 
-test("tài khoản: báo lỗi, đăng xuất, quay lại trang cũ, quên mật khẩu", async ({ page, request }) => {
-  await page.goto("/register");
-  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-  await expect(page.getByText("Nhập một địa chỉ email hợp lệ.")).toBeVisible();
+test("đăng nhập Google: hủy, quay lại trang cũ, đăng xuất", async ({ page }) => {
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
+  await page.getByRole("link", { name: "Đăng nhập bằng Google" }).click();
+  await page.getByRole("button", { name: "Hủy" }).click();
+  await expect(page.getByText("Bạn đã hủy đăng nhập.")).toBeVisible();
 
-  const email = await register(page);
+  await page.getByRole("link", { name: "Đăng nhập bằng Google" }).click();
+  await pickAccount(page, newEmail(), "Người Mới");
+  await expect(page.getByRole("heading", { name: "Hồ sơ" })).toBeVisible();
+  await expect(page.getByLabel("Tên", { exact: true })).toHaveValue("Người Mới");
+
   await page.getByRole("button", { name: "Tài khoản" }).click();
   await page.getByRole("menuitem", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.goto("/profile");
-  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
-
-  await page.getByRole("link", { name: "Quên mật khẩu?" }).click();
-  await expect(page.getByRole("heading", { name: "Quên mật khẩu" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Gửi link" }).click();
-  await expect(page.getByRole("status")).toContainText(email);
-  let link = "";
-  await expect(async () => {
-    const found = await (await request.get(`http://127.0.0.1:8026/api/v1/search?query=to:${email}`)).json();
-    const mail = await (await request.get(`http://127.0.0.1:8026/api/v1/message/${found.messages[0].ID}`)).json();
-    link = mail.Text.match(/https?:\/\/\S+token=\S+/)[0];
-  }).toPass();
-  await page.goto(link);
-  await page.getByLabel("Mật khẩu mới").fill("mat-khau-moi");
-  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+  await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
+});
 
-  await page.goto("/login?next=/profile");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill("mat-khau-moi");
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("heading", { name: "Hồ sơ" })).toBeVisible();
+test("access token hết hạn: tự làm mới ở nhiều tab, hết cả hai thì về trang đăng nhập", async ({ page, context }) => {
+  await newBoard(page, ["A"]);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(card(other, "A")).toBeVisible();
+  const expire = (name: string, path: string) => context.addCookies([{ name, value: "het-han", domain: "localhost", path, httpOnly: true, sameSite: "Lax" }]);
+  let refreshes = 0;
+  context.on("request", (r) => { if (r.url().endsWith("/auth/refresh")) refreshes++; });
+
+  await expire("session", "/");
+  await Promise.all([page.reload(), other.reload()]);
+  await expect(card(page, "A")).toBeVisible();
+  await expect(card(other, "A")).toBeVisible();
+  expect(refreshes).toBeGreaterThan(0);
+
+  // Đang sửa dở mà hết hạn thì thay đổi vẫn được lưu.
+  await expire("session", "/");
+  await card(page, "A").click();
+  await choose(page.getByRole("dialog").getByLabel("Mức ưu tiên"), "Cao");
+  await expect(card(page, "A")).toContainText("Cao");
+  await other.reload();
+  await expect(card(other, "A")).toContainText("Cao");
+
+  await expire("session", "/");
+  await expire("refresh", "/api/auth");
+  await page.reload();
+  await expect(page).toHaveURL(/\/login\?next=/);
 });
 
 test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
-  await register(page);
+  await signIn(page);
   await page.goto("/profile");
   await page.getByLabel("Tên", { exact: true }).fill("Tên Mới");
   await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
-  await expect(page.getByRole("banner")).toContainText("Tên Mới");
+  await expect(page.getByRole("banner").getByRole("img", { name: "Tên Mới" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles("src/app/favicon.ico");
   await expect(page.getByText("Chỉ nhận ảnh JPG, PNG hoặc WebP.")).toBeVisible();
   const png = await page.screenshot();
@@ -97,9 +97,9 @@ test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Gỡ ảnh" })).toBeHidden();
 });
 
-test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", async ({ page }) => {
-  await register(page);
-  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+test("tạo nhóm, dự án, cột và thẻ; lưu trữ rồi khôi phục", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("main").getByRole("button", { name: "Tạo nhóm" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tạo nhóm" }).click();
   await expect(page.getByText("Nhập tên nhóm, tối đa 80 ký tự.")).toBeVisible();
   await page.getByRole("textbox", { name: "Tên nhóm" }).fill("Đội Mobile");
@@ -107,9 +107,9 @@ test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", asyn
   await expect(page.getByRole("heading", { name: "Đội Mobile" })).toBeVisible();
   await expect(page.getByText("Chủ nhóm", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Tạo bảng" }).click();
-  await page.getByRole("textbox", { name: "Tên bảng" }).fill("Phiên bản 2");
-  await page.getByRole("textbox", { name: "Tên bảng" }).press("Enter");
+  await page.getByRole("button", { name: "Tạo dự án" }).click();
+  await page.getByRole("textbox", { name: "Tên dự án" }).fill("Phiên bản 2");
+  await page.getByRole("textbox", { name: "Tên dự án" }).press("Enter");
   await expect(columnNames(page)).toHaveText(["Cần làm", "Đang làm", "Xong"]);
 
   await column(page, "Cần làm").getByRole("button", { name: "Thêm thẻ" }).click();
@@ -140,31 +140,34 @@ test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", asyn
   await expect(column(page, "Kiểm thử")).toBeHidden();
   await page.getByRole("button", { name: "Đã lưu trữ" }).click();
   const archive = page.getByRole("dialog");
-  await archive.getByRole("listitem").filter({ hasText: "Một" }).getByRole("button").click();
-  await archive.getByRole("listitem").filter({ hasText: "Kiểm thử" }).getByRole("button").click();
+  await archive.getByRole("listitem").filter({ hasText: "Một" }).getByRole("button", { name: "Khôi phục" }).click();
+  await archive.getByRole("listitem").filter({ hasText: "Kiểm thử" }).getByRole("button", { name: "Khôi phục" }).click();
   await expect(archive.getByText("Chưa có cột hay thẻ nào")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(titles(page, "Cần làm")).toHaveText(["Hai", "Một"]);
 
-  await page.getByRole("button", { name: "Tùy chọn bảng" }).click();
-  await page.getByRole("menuitem", { name: "Lưu trữ bảng" }).click();
+  await page.getByRole("button", { name: "Tùy chọn dự án" }).click();
+  await page.getByRole("menuitem", { name: "Lưu trữ dự án" }).click();
   await expect(page.getByText("chỉ xem được")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thêm thẻ" })).toHaveCount(0);
 });
 
 test("sửa mọi trường của thẻ, tải lại vẫn còn", async ({ page }) => {
   await newBoard(page, ["Việc cũ"]);
+  await post(page, `${new URL(page.url()).pathname}/labels`, { name: "Lỗi", color: "red" });
   await card(page, "Việc cũ").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tiêu đề").fill("Việc mới");
   await dialog.getByLabel("Tiêu đề").press("Enter");
-  await dialog.getByLabel("Người phụ trách").selectOption({ label: "Vũ Minh Khoa" });
-  await dialog.getByLabel("Mức ưu tiên").selectOption("urgent");
-  await dialog.getByLabel("Hạn chót").fill("2020-01-15");
+  await choose(dialog.getByLabel("Người phụ trách"), "Vũ Minh Khoa");
+  await choose(dialog.getByLabel("Mức ưu tiên"), "Khẩn cấp");
+  await dialog.getByRole("button", { name: "Hạn chót: Chưa đặt" }).click();
+  await page.getByLabel("Chọn năm").selectOption("2020");
+  await page.getByLabel("Chọn tháng").selectOption({ label: "Tháng 1" });
+  await page.getByRole("button", { name: /ngày 15 tháng 01 năm 2020/ }).click();
+  await expect(dialog.getByRole("button", { name: "Hạn chót: 15/01/2020" })).toBeVisible();
   await dialog.getByRole("button", { name: "Nhãn" }).click();
-  await page.getByRole("button", { name: "Tạo nhãn mới" }).click();
-  await page.getByRole("textbox", { name: "Tên nhãn" }).fill("Lỗi");
-  await page.getByRole("button", { name: "Tạo nhãn", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Lỗi" }).click();
   await expect(page.getByRole("checkbox", { name: "Lỗi" })).toBeChecked();
   await page.keyboard.press("Escape");
   await dialog.getByLabel("Mô tả").fill("Dòng một\nDòng hai");
@@ -180,10 +183,10 @@ test("sửa mọi trường của thẻ, tải lại vẫn còn", async ({ page 
   await expect(tile).toContainText("Khẩn cấp");
   await tile.click();
   await expect(dialog.getByLabel("Mô tả")).toHaveValue("Dòng một\nDòng hai");
-  await expect(dialog.getByLabel("Người phụ trách").locator("option:checked")).toHaveText("Vũ Minh Khoa");
+  await expect(dialog.getByLabel("Người phụ trách")).toHaveText("Vũ Minh Khoa");
 
   // Vào cột hoàn thành thì không còn bị tính trễ hạn.
-  await dialog.getByLabel("Cột").selectOption({ label: "Xong" });
+  await choose(dialog.getByLabel("Cột"), "Xong");
   await page.goBack();
   await expect(dialog).toBeHidden();
   await expect(column(page, "Xong").locator("[data-card]")).toContainText("15/1/2020");
@@ -264,7 +267,7 @@ test("hai người sửa cùng thẻ: khác trường thì gộp, trùng trườ
   await dialog.getByLabel("Mô tả").fill("Của tôi");
   expect((await other({ version: 1, priority: "high" })).ok()).toBe(true);
   await dialog.getByLabel("Tiêu đề").click(); // rời ô mô tả để lưu
-  await expect(dialog.getByLabel("Mức ưu tiên")).toHaveValue("high");
+  await expect(dialog.getByLabel("Mức ưu tiên")).toHaveText("Cao");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
 
   await dialog.getByLabel("Mô tả").fill("Của tôi, lần hai");
@@ -283,15 +286,17 @@ test("hai người sửa cùng thẻ: khác trường thì gộp, trùng trườ
 });
 
 test("người xem không sửa được gì", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill("dung@demo.local");
-  await page.getByLabel("Mật khẩu").fill("taskboard123");
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await page.getByRole("link", { name: /Nhóm Sản phẩm/ }).click();
-  await expect(page.getByRole("button", { name: "Tạo bảng" })).toHaveCount(0);
-  await page.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
+  await signIn(page, "dung@demo.local");
+  await page.getByRole("navigation").getByRole("link", { name: "Nhóm Sản phẩm" }).click();
+  await expect(page.getByRole("heading", { name: "Nhóm Sản phẩm" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Tạo dự án" })).toHaveCount(0);
+  await main.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
   await expect(page.getByText("Bạn là người xem")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Thêm|Tùy chọn/ })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /Thêm|Tùy chọn/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tạo", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Tạo thẻ" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   const before = await titles(page, "Cần làm").allTextContents();
   await drag(page, page.locator("[data-card]").first(), column(page, "Xong"));
   await expect(titles(page, "Cần làm")).toHaveText(before);

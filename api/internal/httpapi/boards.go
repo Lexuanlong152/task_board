@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -41,7 +42,7 @@ func readName(w http.ResponseWriter, r *http.Request, max int, message string) (
 
 const (
 	workspaceNameMessage = "Nhập tên nhóm, tối đa 80 ký tự."
-	boardNameMessage     = "Nhập tên bảng, tối đa 80 ký tự."
+	boardNameMessage     = "Nhập tên dự án, tối đa 80 ký tự."
 	columnNameMessage    = "Nhập tên cột, tối đa 50 ký tự."
 )
 
@@ -163,7 +164,7 @@ func (s *Server) updateBoard(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if in.Done != nil {
-		return badRequest("Bảng không có trạng thái hoàn thành.")
+		return badRequest("Dự án không có trạng thái hoàn thành.")
 	}
 	if err := s.store.UpdateBoard(r.Context(), id, currentUser(r).ID, in.Name, in.Archived); err != nil {
 		return err
@@ -181,6 +182,20 @@ func (s *Server) getArchived(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, map[string]any{"columns": columns, "cards": cards})
+}
+
+// deleteForever xóa hẳn cột hoặc thẻ đã lưu trữ.
+func (s *Server) deleteForever(kind store.Resource, remove func(ctx context.Context, boardID, id, actorID string) error) func(http.ResponseWriter, *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, access, err := s.authorize(r, kind, authz.DeleteForever)
+		if err != nil {
+			return err
+		}
+		if err := remove(r.Context(), access.BoardID, id, currentUser(r).ID); err != nil {
+			return err
+		}
+		return noContent(w)
+	}
 }
 
 func (s *Server) createColumn(w http.ResponseWriter, r *http.Request) error {
@@ -251,7 +266,7 @@ func readLabel(w http.ResponseWriter, r *http.Request) (labelInput, error) {
 }
 
 func (s *Server) createLabel(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := s.authorize(r, store.Board, authz.EditCards)
+	id, _, err := s.authorize(r, store.Board, authz.ManageLabels)
 	if err != nil {
 		return err
 	}
@@ -267,7 +282,7 @@ func (s *Server) createLabel(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := s.authorize(r, store.LabelRes, authz.EditCards)
+	id, _, err := s.authorize(r, store.LabelRes, authz.ManageLabels)
 	if err != nil {
 		return err
 	}
@@ -283,7 +298,7 @@ func (s *Server) updateLabel(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) deleteLabel(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := s.authorize(r, store.LabelRes, authz.EditCards)
+	id, _, err := s.authorize(r, store.LabelRes, authz.ManageLabels)
 	if err != nil {
 		return err
 	}

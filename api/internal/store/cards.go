@@ -22,11 +22,20 @@ type Card struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	LabelIDs    []string  `json:"labelIds"`
+
+	ChecklistDone   int `json:"checklistDone"`
+	ChecklistTotal  int `json:"checklistTotal"`
+	CommentCount    int `json:"commentCount"`
+	AttachmentCount int `json:"attachmentCount"`
 }
 
 const cardSelect = `SELECT c.id, c.board_id, c.column_id, c.title, c.description, c.assignee_id::text,
 		to_char(c.due_date, 'YYYY-MM-DD'), c.priority, c.position, c.version, c.created_at, c.updated_at,
-		ARRAY(SELECT l.label_id::text FROM card_labels l WHERE l.card_id = c.id ORDER BY 1)
+		ARRAY(SELECT l.label_id::text FROM card_labels l WHERE l.card_id = c.id ORDER BY 1),
+		(SELECT count(*) FROM checklist_items i WHERE i.card_id = c.id AND i.done),
+		(SELECT count(*) FROM checklist_items i WHERE i.card_id = c.id),
+		(SELECT count(*) FROM comments m WHERE m.card_id = c.id),
+		(SELECT count(*) FROM attachments a WHERE a.card_id = c.id)
 	FROM cards c `
 
 func (s *Store) Cards(ctx context.Context, boardID string) ([]Card, error) {
@@ -94,6 +103,22 @@ type CardPatch struct {
 	LabelIDs    *[]string
 }
 
+// change là giá trị trước và sau của một trường, ghi vào lịch sử.
+type change struct {
+	From any `json:"from"`
+	To   any `json:"to"`
+}
+
+// labelChange ghi tên thay vì mã, vì nhãn có thể bị xóa hẳn về sau.
+type labelChange struct {
+	Added   []string `json:"added"`
+	Removed []string `json:"removed"`
+}
+
+func (l labelChange) empty() bool { return len(l.Added)+len(l.Removed) == 0 }
+
+func same(a, b *string) bool { return a == b || (a != nil && b != nil && *a == *b) }
+
 // UpdateCard sửa nội dung thẻ nếu Version khớp; nếu không trả về ConflictError kèm bản
 // mới nhất. Di chuyển thẻ không đổi version nên không làm hỏng việc đang sửa của người khác.
 func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string, p CardPatch) (card Card, err error) {
@@ -109,26 +134,27 @@ func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string,
 			return ConflictError{Current: card}
 		}
 
-		changed := []string{}
-		if p.Title != nil {
+		// Chỉ những gì thật sự đổi mới vào lịch sử.
+		changes, assignee := map[string]any{}, card.AssigneeID
+		if p.Title != nil && *p.Title != card.Title {
+			changes["title"] = change{card.Title, *p.Title}
 			card.Title = *p.Title
-			changed = append(changed, "title")
 		}
-		if p.Description != nil {
+		if p.Description != nil && *p.Description != card.Description {
+			changes["description"] = struct{}{} // có thể rất dài nên không chép lại nội dung
 			card.Description = *p.Description
-			changed = append(changed, "description")
 		}
-		if p.Priority != nil {
+		if p.Priority != nil && *p.Priority != card.Priority {
+			changes["priority"] = change{card.Priority, *p.Priority}
 			card.Priority = *p.Priority
-			changed = append(changed, "priority")
 		}
-		if p.DueDate != nil {
+		if p.DueDate != nil && !same(*p.DueDate, card.DueDate) {
+			changes["dueDate"] = change{card.DueDate, *p.DueDate}
 			card.DueDate = *p.DueDate
-			changed = append(changed, "dueDate")
 		}
-		if p.AssigneeID != nil {
+		if p.AssigneeID != nil && !same(*p.AssigneeID, card.AssigneeID) {
+			changes["assigneeId"] = change{card.AssigneeID, *p.AssigneeID}
 			card.AssigneeID = *p.AssigneeID
-			changed = append(changed, "assigneeId")
 			if card.AssigneeID != nil {
 				var ok bool
 				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2)`,
@@ -141,12 +167,15 @@ func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string,
 			}
 		}
 		if p.LabelIDs != nil {
-			changed = append(changed, "labelIds")
-			if err := replaceLabels(ctx, tx, card, *p.LabelIDs); err != nil {
+			labels, err := replaceLabels(ctx, tx, card, *p.LabelIDs)
+			if err != nil {
 				return err
 			}
+			if !labels.empty() {
+				changes["labelIds"] = labels
+			}
 		}
-		if len(changed) == 0 {
+		if len(changes) == 0 {
 			return nil
 		}
 
@@ -155,7 +184,10 @@ func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string,
 			id, card.Title, card.Description, card.AssigneeID, card.DueDate, card.Priority); err != nil {
 			return err
 		}
-		if err := logActivity(ctx, tx, card.BoardID, &id, actorID, "card.updated", map[string]any{"fields": changed}); err != nil {
+		if err := notifyAssignee(ctx, tx, id, actorID, assignee, card.AssigneeID); err != nil {
+			return err
+		}
+		if err := logActivity(ctx, tx, card.BoardID, &id, actorID, "card.updated", map[string]any{"changes": changes}); err != nil {
 			return err
 		}
 		card, err = cardByID(ctx, tx, id)
@@ -164,19 +196,36 @@ func (s *Store) UpdateCard(ctx context.Context, workspaceID, id, actorID string,
 	return card, err
 }
 
-func replaceLabels(ctx context.Context, tx pgx.Tx, card Card, labelIDs []string) error {
-	ids := slices.Clone(labelIDs)
-	slices.Sort(ids)
-	ids = slices.Compact(ids)
-	if _, err := tx.Exec(ctx, `DELETE FROM card_labels WHERE card_id = $1`, card.ID); err != nil {
-		return err
+func replaceLabels(ctx context.Context, tx pgx.Tx, card Card, labelIDs []string) (labelChange, error) {
+	out := labelChange{Added: []string{}, Removed: []string{}}
+	// Khóa nhãn để không ai xóa được chúng trước khi gắn xong.
+	labels, err := many[Label](ctx, tx, `SELECT id, name, color FROM labels WHERE board_id = $1 ORDER BY name, id FOR KEY SHARE`, card.BoardID)
+	if err != nil {
+		return out, err
 	}
-	tag, err := tx.Exec(ctx, `INSERT INTO card_labels (card_id, label_id)
-		SELECT $1, id FROM labels WHERE board_id = $2 AND id = ANY($3::uuid[])`, card.ID, card.BoardID, ids)
-	if err == nil && tag.RowsAffected() != int64(len(ids)) {
-		return ErrUnknownLabel
+	known, added, removed := 0, []string{}, []string{}
+	for _, l := range labels {
+		had, has := slices.Contains(card.LabelIDs, l.ID), slices.Contains(labelIDs, l.ID)
+		if has {
+			known++
+		}
+		if has && !had {
+			added, out.Added = append(added, l.ID), append(out.Added, l.Name)
+		}
+		if had && !has {
+			removed, out.Removed = append(removed, l.ID), append(out.Removed, l.Name)
+		}
 	}
-	return err
+	unique := slices.Clone(labelIDs)
+	slices.Sort(unique)
+	if known != len(slices.Compact(unique)) {
+		return out, ErrUnknownLabel
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM card_labels WHERE card_id = $1 AND label_id = ANY($2::uuid[])`, card.ID, removed); err != nil {
+		return out, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO card_labels (card_id, label_id) SELECT $1, unnest($2::uuid[])`, card.ID, added)
+	return out, err
 }
 
 // MoveCard đặt thẻ ngay sau afterID trong cột đích (nil = đầu cột).
@@ -247,5 +296,27 @@ func (s *Store) SetCardArchived(ctx context.Context, boardID, id, actorID string
 			return err
 		}
 		return logActivity(ctx, tx, boardID, &id, actorID, archivedAction("card", archived), nil)
+	})
+}
+
+// DeleteCard xóa vĩnh viễn một thẻ đã lưu trữ cùng bình luận, file và lịch sử của nó. File trên đĩa
+// được trigger đưa vào file_trash để dọn sau.
+func (s *Store) DeleteCard(ctx context.Context, boardID, id, actorID string) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		if err := lockBoard(ctx, tx, boardID); err != nil {
+			return err
+		}
+		var title string
+		var archived bool
+		if err := tx.QueryRow(ctx, `SELECT title, archived_at IS NOT NULL FROM cards WHERE id = $1 FOR UPDATE`, id).Scan(&title, &archived); err != nil {
+			return notFound(err)
+		}
+		if !archived {
+			return ErrNotArchived
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM cards WHERE id = $1`, id); err != nil {
+			return err
+		}
+		return logActivity(ctx, tx, boardID, nil, actorID, "card.deleted", map[string]any{"title": title})
 	})
 }
