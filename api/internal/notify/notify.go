@@ -58,7 +58,7 @@ func (w Worker) write(list []store.Notification) (subject, body string) {
 	}
 	var b strings.Builder
 	for _, n := range list {
-		fmt.Fprintf(&b, "%s (bảng %s)\n%s/boards/%s?card=%s\n\n", sentence(n), n.BoardName, w.AppURL, n.BoardID, n.CardID)
+		fmt.Fprintf(&b, "%s (dự án %s)\n%s/boards/%s?card=%s\n\n", sentence(n), n.BoardName, w.AppURL, n.BoardID, n.CardID)
 	}
 	fmt.Fprintf(&b, "Không muốn nhận những thư này nữa? Tắt trong hồ sơ của bạn: %s/profile\n", w.AppURL)
 	return subject, b.String()

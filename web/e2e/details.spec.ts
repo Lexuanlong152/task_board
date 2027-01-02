@@ -107,6 +107,7 @@ test("file đính kèm: tải lên, xem ảnh, tải về kể cả khi access t
   await mine.getByRole("button", { name: "Xóa file trang.html" }).click();
   await page.getByRole("button", { name: "Xóa file", exact: true }).click();
   await expect(theirs.getByRole("listitem")).toHaveCount(2);
+  await expect(mine).toBeVisible(); // chờ hộp xác nhận đóng, nếu không Esc chỉ đóng hộp đó
   await page.keyboard.press("Escape");
   await expect(card(page, "Thẻ A").getByRole("img", { name: "2 file đính kèm" })).toBeVisible();
 });
@@ -126,7 +127,7 @@ test("thông báo được giao thẻ, đánh dấu đã đọc hết, tắt ema
   await expect(guest.getByRole("button", { name: "Đánh dấu đã đọc hết" })).toHaveCount(0);
   await guest.keyboard.press("Escape");
 
-  // Từ trang khác, bấm thông báo vẫn mở đúng bảng và đúng thẻ.
+  // Từ trang khác, bấm thông báo vẫn mở đúng dự án và đúng thẻ.
   await guest.goto("/profile");
   await guest.getByRole("checkbox", { name: /Gửi email khi có thông báo mới/ }).click();
   await expect.poll(async () => (await (await guest.request.get("/api/me")).json()).emailNotifications).toBe(false);
@@ -174,12 +175,12 @@ test("nhãn: chủ nhóm và quản trị viên tạo sẵn, sửa, xóa; thành
   const tile = (p: Page) => p.locator("[data-card]", { hasText: "Việc chung" });
 
   // Chưa có nhãn: thành viên được chỉ rõ ai tạo, và không có chỗ nào để tự tạo.
-  await expect(guest.getByRole("button", { name: "Tùy chọn bảng" })).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: "Tùy chọn dự án" })).toHaveCount(0);
   await tile(guest).click();
   await guest.getByRole("dialog").getByRole("button", { name: "Nhãn" }).click();
-  await expect(guest.getByText("Chủ nhóm hoặc quản trị viên có thể tạo nhãn cho bảng.")).toBeVisible();
+  await expect(guest.getByText("Chủ nhóm hoặc quản trị viên có thể tạo nhãn cho dự án.")).toBeVisible();
 
-  await page.getByRole("button", { name: "Tùy chọn bảng" }).click();
+  await page.getByRole("button", { name: "Tùy chọn dự án" }).click();
   await page.getByRole("menuitem", { name: "Quản lý nhãn" }).click();
   const manage = page.getByRole("dialog", { name: "Quản lý nhãn" });
   const name = manage.getByLabel("Tên nhãn");
@@ -215,7 +216,7 @@ test("nhãn: chủ nhóm và quản trị viên tạo sẵn, sửa, xóa; thành
   await guest.keyboard.press("Escape");
   await guest.keyboard.press("Escape");
   await expect(guest.getByRole("dialog")).toHaveCount(0);
-  await guest.getByRole("button", { name: "Tùy chọn bảng" }).click();
+  await guest.getByRole("button", { name: "Tùy chọn dự án" }).click();
   await guest.getByRole("menuitem", { name: "Quản lý nhãn" }).click();
   await guest.getByLabel("Tên nhãn").fill("Của quản trị viên");
   await guest.getByRole("button", { name: "Tạo nhãn" }).click();

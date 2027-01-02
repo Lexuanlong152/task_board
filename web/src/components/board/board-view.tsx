@@ -11,11 +11,12 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 import type { Board, CardConflict } from "@/lib/api";
-import { useBoardActions, useMe } from "@/lib/data";
+import { useBoardActions, useBoards, useMe, useOpened } from "@/lib/data";
 import { clean, matcher, readFilter, writeFilter } from "@/lib/filter";
 import { useLiveBoard } from "@/lib/live";
 import { afterIdOf, cardsIn, moveCard, placeOf, type Place } from "@/lib/order";
 import { Avatar, Button, IconButton, Menu, MenuItem, NameDialog } from "../common";
+import { StarButton } from "../board-link";
 import { ActivityDialog } from "./activity";
 import { ArchivedDialog } from "./archived-dialog";
 import { CardDialog } from "./card-dialog";
@@ -82,7 +83,8 @@ function urlWith(change: (params: URLSearchParams) => void) {
 
 type Drag = { type: "card" | "column"; id: string; cards: Board["cards"] };
 
-export function BoardView({ data }: { data: Board }) {
+/** `fetching`: đang tải bản mới hơn của bảng, nên thẻ chưa thấy có thể chỉ là chưa tải tới. */
+export function BoardView({ data, fetching }: { data: Board; fetching: boolean }) {
   const boardId = data.board.id;
   const [drag, setDrag] = useState<Drag | null>(null);
   const [dialog, setDialog] = useState<"rename" | "archived" | "activity" | "column" | "labels" | null>(null);
@@ -92,6 +94,8 @@ export function BoardView({ data }: { data: Board }) {
   const [chosen, setFilter] = useState(() => readFilter(params, data));
   const live = useLiveBoard(boardId);
   const me = useMe().data;
+  const shortcut = useBoards().data?.find((b) => b.id === boardId); // bảng đã lưu trữ thì không có
+  useOpened(data.board);
   const others = data.members.filter((m) => m.id !== me?.id && live.viewers.includes(m.id));
 
   // Thẻ đang mở nằm trên URL để gửi link được và nút Back đóng được thẻ.
@@ -201,11 +205,11 @@ export function BoardView({ data }: { data: Board }) {
   const draggedColumn = drag?.type === "column" ? board.columns.find((c) => c.id === drag.id) : undefined;
   const shownCard = board.cards.find((c) => c.id === openId);
 
-  const missing = openId !== null && !data.cards.some((c) => c.id === openId);
+  const missing = openId !== null && !fetching && !data.cards.some((c) => c.id === openId);
   const closeMissing = useEffectEvent(() => {
     // Tự mình lưu trữ thẻ thì URL đã đổi rồi, chỉ là React chưa kịp vẽ lại.
     if (new URLSearchParams(window.location.search).get("card") !== openId) return;
-    toast.info("Thẻ này không còn trên bảng, có thể vừa được lưu trữ.");
+    toast.info("Thẻ này không còn trong dự án, có thể vừa được lưu trữ.");
     window.history.replaceState(null, "", urlWith((p) => p.delete("card")));
   });
   useEffect(() => {
@@ -217,15 +221,18 @@ export function BoardView({ data }: { data: Board }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3 sm:px-6">
         <div className="min-w-0">
           <Link href={`/workspaces/${data.board.workspaceId}`} className="text-muted-foreground hover:text-ink hover:underline">{data.board.workspaceName}</Link>
-          <h1 className="truncate text-xl font-semibold" title={data.board.name}>{data.board.name}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="truncate text-xl font-semibold" title={data.board.name}>{data.board.name}</h1>
+            {shortcut && <StarButton board={shortcut} />}
+          </div>
         </div>
         <div className="ml-auto flex items-center gap-1">
           {live.offline && <p role="status" className="mr-2 text-danger">Mất kết nối, đang thử lại</p>}
           {others.length > 0 && (
             <ul aria-label="Đang cùng xem" className="mr-2 flex -space-x-1.5">
-              {others.slice(0, 5).map((m) => <li key={m.id} className="flex rounded-full ring-2 ring-canvas"><Avatar user={m} className="size-8 text-xs" /></li>)}
+              {others.slice(0, 5).map((m) => <li key={m.id} className="flex rounded-full ring-2 ring-surface"><Avatar user={m} className="size-8 text-xs" /></li>)}
               {others.length > 5 && (
-                <li title={others.slice(5).map((m) => m.name).join(", ")} className="flex size-8 items-center justify-center rounded-full bg-well text-xs font-semibold ring-2 ring-canvas">
+                <li title={others.slice(5).map((m) => m.name).join(", ")} className="flex size-8 items-center justify-center rounded-full bg-well text-xs font-semibold ring-2 ring-surface">
                   +{others.length - 5}
                 </li>
               )}
@@ -235,21 +242,21 @@ export function BoardView({ data }: { data: Board }) {
           <Button look="ghost" aria-label="Hoạt động" title="Hoạt động" onClick={() => setDialog("activity")} className="px-2.5!"><Clock aria-hidden className="size-4" /> <span className="hidden lg:inline">Hoạt động</span></Button>
           <Button look="ghost" aria-label="Đã lưu trữ" title="Đã lưu trữ" onClick={() => setDialog("archived")} className="px-2.5!"><ArchiveBox aria-hidden className="size-4" /> <span className="hidden lg:inline">Đã lưu trữ</span></Button>
           {canManage && (
-            <Menu trigger={<IconButton label="Tùy chọn bảng"><More className="size-5" /></IconButton>}>
-              <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên bảng</MenuItem>
+            <Menu trigger={<IconButton label="Tùy chọn dự án"><More className="size-5" /></IconButton>}>
+              <MenuItem icon={<Edit2 />} onSelect={() => setDialog("rename")}>Đổi tên dự án</MenuItem>
               {!data.board.archivedAt && <MenuItem icon={<Tag />} onSelect={() => setDialog("labels")}>Quản lý nhãn</MenuItem>}
               <MenuItem
                 icon={data.board.archivedAt ? <ArrowRotateLeft /> : <ArchiveBox />}
                 onSelect={() => actions.send("PATCH", `/boards/${boardId}`, { archived: !data.board.archivedAt })}
               >
-                {data.board.archivedAt ? "Khôi phục bảng" : "Lưu trữ bảng"}
+                {data.board.archivedAt ? "Khôi phục dự án" : "Lưu trữ dự án"}
               </MenuItem>
             </Menu>
           )}
         </div>
         {(data.board.archivedAt || data.role === "viewer") && (
           <p className="w-full rounded-md bg-well px-3 py-2">
-            {data.board.archivedAt ? "Bảng này đang được lưu trữ nên chỉ xem được." : "Bạn là người xem nên không thể sửa bảng này."}
+            {data.board.archivedAt ? "Dự án này đang được lưu trữ nên chỉ xem được." : "Bạn là người xem nên không thể sửa dự án này."}
           </p>
         )}
       </div>
@@ -314,7 +321,7 @@ export function BoardView({ data }: { data: Board }) {
       {dialog === "archived" && <ArchivedDialog boardId={boardId} canEdit={canEdit} canDelete={canEdit && canManage} actions={actions} onClose={() => setDialog(null)} />}
       {dialog === "rename" && (
         <NameDialog
-          title="Đổi tên bảng" label="Tên bảng" action="Lưu" max={80} initial={data.board.name} onClose={() => setDialog(null)}
+          title="Đổi tên dự án" label="Tên dự án" action="Lưu" max={80} initial={data.board.name} onClose={() => setDialog(null)}
           onSave={(name) => actions.submit("PATCH", `/boards/${boardId}`, { name })}
         />
       )}

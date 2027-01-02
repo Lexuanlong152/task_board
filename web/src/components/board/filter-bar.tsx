@@ -41,7 +41,7 @@ export function FilterBar({ board, me, filter, shown, onChange }: Props) {
       <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
         <SearchNormal1 aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          type="search" aria-label="Lọc theo chữ" placeholder="Lọc thẻ trong bảng" maxLength={100} value={filter.text}
+          type="search" aria-label="Lọc theo chữ" placeholder="Lọc thẻ trong dự án" maxLength={100} value={filter.text}
           onChange={(e) => onChange({ ...filter, text: e.target.value })}
           className="bg-surface pl-8"
         />

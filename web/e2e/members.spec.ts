@@ -4,7 +4,7 @@ import { choose as pick, mailLink, newEmail, pickAccount, post, signIn } from ".
 async function newWorkspace(page: Page) {
   const email = await signIn(page, newEmail(), "Chủ Nhóm");
   const ws = await post(page, "/workspaces", { name: "Đội Thiết kế" });
-  await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng chung" });
+  await post(page, `/workspaces/${ws.id}/boards`, { name: "Dự án chung" });
   await page.goto(`/workspaces/${ws.id}`);
   await expect(page.getByRole("heading", { name: "Đội Thiết kế" })).toBeVisible();
   return { email, id: ws.id as string };
@@ -105,7 +105,7 @@ test("link mời: tài khoản có sẵn vào nhóm, thu hồi link, rời nhóm
   await expect(guest.getByText("Lời mời không còn hiệu lực")).toBeVisible();
 
   await guest.goto("/");
-  await guest.getByRole("link", { name: /Đội Thiết kế/ }).click();
+  await guest.getByRole("navigation").getByRole("link", { name: "Đội Thiết kế" }).click();
   await choose(guest, "Người Xem", "Rời nhóm");
   await guest.getByRole("dialog").getByRole("button", { name: "Rời nhóm" }).click();
   await expect(guest.getByText("Bạn chưa thuộc nhóm nào.")).toBeVisible();

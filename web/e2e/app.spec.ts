@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { choose, newEmail, pickAccount, post, signIn } from "./helpers";
 
-/** Tạo bảng qua API cho nhanh; phần tạo bằng giao diện có test riêng. */
+/** Tạo dự án qua API cho nhanh; phần tạo bằng giao diện có test riêng. */
 async function newBoard(page: Page, cards: string[] = []) {
   await signIn(page);
   const ws = await post(page, "/workspaces", { name: "Nhóm thử" });
-  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Bảng thử" });
+  const board = await post(page, `/workspaces/${ws.id}/boards`, { name: "Dự án thử" });
   const detail = await (await page.request.get(`/api/boards/${board.id}`)).json();
   for (const title of cards) await post(page, `/columns/${detail.columns[0].id}/cards`, { title });
   await page.goto(`/boards/${board.id}`);
@@ -85,7 +85,7 @@ test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
   await page.goto("/profile");
   await page.getByLabel("Tên", { exact: true }).fill("Tên Mới");
   await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
-  await expect(page.getByRole("banner")).toContainText("Tên Mới");
+  await expect(page.getByRole("banner").getByRole("img", { name: "Tên Mới" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles("src/app/favicon.ico");
   await expect(page.getByText("Chỉ nhận ảnh JPG, PNG hoặc WebP.")).toBeVisible();
   const png = await page.screenshot();
@@ -97,9 +97,9 @@ test("hồ sơ: đổi tên và ảnh đại diện", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Gỡ ảnh" })).toBeHidden();
 });
 
-test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", async ({ page }) => {
+test("tạo nhóm, dự án, cột và thẻ; lưu trữ rồi khôi phục", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("button", { name: "Tạo nhóm" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Tạo nhóm" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tạo nhóm" }).click();
   await expect(page.getByText("Nhập tên nhóm, tối đa 80 ký tự.")).toBeVisible();
   await page.getByRole("textbox", { name: "Tên nhóm" }).fill("Đội Mobile");
@@ -107,9 +107,9 @@ test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", asyn
   await expect(page.getByRole("heading", { name: "Đội Mobile" })).toBeVisible();
   await expect(page.getByText("Chủ nhóm", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Tạo bảng" }).click();
-  await page.getByRole("textbox", { name: "Tên bảng" }).fill("Phiên bản 2");
-  await page.getByRole("textbox", { name: "Tên bảng" }).press("Enter");
+  await page.getByRole("button", { name: "Tạo dự án" }).click();
+  await page.getByRole("textbox", { name: "Tên dự án" }).fill("Phiên bản 2");
+  await page.getByRole("textbox", { name: "Tên dự án" }).press("Enter");
   await expect(columnNames(page)).toHaveText(["Cần làm", "Đang làm", "Xong"]);
 
   await column(page, "Cần làm").getByRole("button", { name: "Thêm thẻ" }).click();
@@ -146,8 +146,8 @@ test("tạo nhóm, bảng, cột và thẻ; lưu trữ rồi khôi phục", asyn
   await page.keyboard.press("Escape");
   await expect(titles(page, "Cần làm")).toHaveText(["Hai", "Một"]);
 
-  await page.getByRole("button", { name: "Tùy chọn bảng" }).click();
-  await page.getByRole("menuitem", { name: "Lưu trữ bảng" }).click();
+  await page.getByRole("button", { name: "Tùy chọn dự án" }).click();
+  await page.getByRole("menuitem", { name: "Lưu trữ dự án" }).click();
   await expect(page.getByText("chỉ xem được")).toBeVisible();
   await expect(page.getByRole("button", { name: "Thêm thẻ" })).toHaveCount(0);
 });
@@ -287,11 +287,16 @@ test("hai người sửa cùng thẻ: khác trường thì gộp, trùng trườ
 
 test("người xem không sửa được gì", async ({ page }) => {
   await signIn(page, "dung@demo.local");
-  await page.getByRole("link", { name: /Nhóm Sản phẩm/ }).click();
-  await expect(page.getByRole("button", { name: "Tạo bảng" })).toHaveCount(0);
-  await page.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Nhóm Sản phẩm" }).click();
+  await expect(page.getByRole("heading", { name: "Nhóm Sản phẩm" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("button", { name: "Tạo dự án" })).toHaveCount(0);
+  await main.getByRole("link", { name: /Ra mắt ứng dụng/ }).click();
   await expect(page.getByText("Bạn là người xem")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Thêm|Tùy chọn/ })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /Thêm|Tùy chọn/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Tạo", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Tạo thẻ" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   const before = await titles(page, "Cần làm").allTextContents();
   await drag(page, page.locator("[data-card]").first(), column(page, "Xong"));
   await expect(titles(page, "Cần làm")).toHaveText(before);

@@ -68,6 +68,9 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Get("/avatars/{file}", handle(s.avatar))
 
 			r.Get("/search", handle(s.search))
+			r.Get("/me/cards/assigned", handle(s.myCards(s.store.AssignedCards)))
+			r.Get("/me/cards/worked", handle(s.myCards(s.store.WorkedCards)))
+			r.Get("/boards", handle(s.listBoards))
 			r.Get("/workspaces", handle(s.listWorkspaces))
 			r.Post("/workspaces", handle(s.createWorkspace))
 			r.Get("/workspaces/{id}", handle(s.getWorkspace))
@@ -82,6 +85,9 @@ func (s *Server) Handler() (http.Handler, error) {
 
 			r.Get("/boards/{id}", handle(s.getBoard))
 			r.Patch("/boards/{id}", handle(s.updateBoard))
+			r.Put("/boards/{id}/star", handle(s.starBoard(true)))
+			r.Delete("/boards/{id}/star", handle(s.starBoard(false)))
+			r.Post("/boards/{id}/opened", handle(s.openedBoard))
 			r.Get("/boards/{id}/live", handle(s.live))
 			r.Get("/boards/{id}/archived", handle(s.getArchived))
 			r.Get("/boards/{id}/activity", handle(s.getActivity(store.Board)))

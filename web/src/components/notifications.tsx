@@ -37,10 +37,10 @@ export function Bell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"} className="relative inline-flex size-9 items-center justify-center rounded-md hover:bg-white/10 focus-visible:outline-white">
+        <button type="button" aria-label={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"} className="relative inline-flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-ink/8 hover:text-ink">
           <BellIcon aria-hidden className="size-5" />
           {unread > 0 && (
-            <span aria-hidden className="absolute top-0.5 right-0 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-semibold">{unread > 99 ? "99+" : unread}</span>
+            <span aria-hidden className="absolute top-0.5 right-0 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-semibold text-white">{unread > 99 ? "99+" : unread}</span>
           )}
         </button>
       </PopoverTrigger>

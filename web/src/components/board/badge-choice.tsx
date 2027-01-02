@@ -10,7 +10,7 @@ type Look = { Icon: Icon; color: string };
 export type BadgeOption = Look & { value: string; name: string };
 
 // Dấu "!" giữ màu cả khi ô bị khóa, vì ô chọn bị khóa vốn có nền xám.
-const gray = "bg-well! text-ink";
+const gray = "bg-slate-200! text-ink";
 
 const priorityLooks: Record<Priority, Look> = {
   none: { Icon: Circle, color: gray },
@@ -23,11 +23,11 @@ const priorityLooks: Record<Priority, Look> = {
 export const priorityOptions: BadgeOption[] = (Object.keys(priorityLooks) as Priority[]).map((value) => ({ value, name: priorityNames[value], ...priorityLooks[value] }));
 
 /** Cột do người dùng tự đặt tên, nên màu dựa vào vai trò: cột hoàn thành màu xanh lá, cột đầu tiên màu xám, còn lại là đang làm. */
+export const columnLook = (isDone: boolean, isFirst: boolean): Look =>
+  isDone ? { Icon: TickCircle, color: "bg-green-100! text-green-900" } : isFirst ? { Icon: Circle, color: gray } : { Icon: Timer1, color: "bg-blue-100! text-blue-900" };
+
 export function columnOptions(columns: Board["columns"]): BadgeOption[] {
-  return columns.map((c, i) => ({
-    value: c.id, name: c.name,
-    ...(c.isDone ? { Icon: TickCircle, color: "bg-green-100! text-green-900" } : i === 0 ? { Icon: Circle, color: gray } : { Icon: Timer1, color: "bg-blue-100! text-blue-900" }),
-  }));
+  return columns.map((c, i) => ({ value: c.id, name: c.name, ...columnLook(c.isDone, i === 0) }));
 }
 
 export const archivedColumn = (id: string): BadgeOption => ({ value: id, name: "Cột đã lưu trữ", Icon: Circle, color: gray });

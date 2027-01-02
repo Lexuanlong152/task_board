@@ -44,10 +44,10 @@ function changesOf({ changes = {} }: Activity["data"], names: Names): string[] {
 function sentence({ action, data, cardTitle }: Activity, card: ReactNode, names: Names): ReactNode {
   const onCard = card && <> trong thẻ {card}</>;
   switch (action) {
-    case "board.created": return `đã tạo bảng “${data.name}”`;
-    case "board.renamed": return `đã đổi tên bảng thành “${data.name}”`;
-    case "board.archived": return "đã lưu trữ bảng";
-    case "board.restored": return "đã khôi phục bảng";
+    case "board.created": return `đã tạo dự án “${data.name}”`;
+    case "board.renamed": return `đã đổi tên dự án thành “${data.name}”`;
+    case "board.archived": return "đã lưu trữ dự án";
+    case "board.restored": return "đã khôi phục dự án";
     case "column.created": return `đã thêm cột “${data.name}”`;
     case "column.renamed": return `đã đổi tên một cột thành “${data.name}”`;
     case "column.done_changed": return `đã ${data.done ? "đánh dấu" : "bỏ đánh dấu"} cột “${names.column(data.columnId)}” là cột hoàn thành`;
@@ -71,7 +71,7 @@ function sentence({ action, data, cardTitle }: Activity, card: ReactNode, names:
     case "comment.deleted": return <>đã xóa một bình luận{onCard}</>;
     case "attachment.added": return <>đã đính kèm file “{data.name}”{onCard}</>;
     case "attachment.deleted": return <>đã xóa file “{data.name}”{onCard}</>;
-    default: return <>đã thay đổi bảng{onCard}</>;
+    default: return <>đã thay đổi dự án{onCard}</>;
   }
 }
 

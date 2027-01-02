@@ -35,11 +35,11 @@ const forbiddenMessage = "Vai trò của bạn không cho phép thao tác này."
 
 var storeErrors = map[error]apiError{
 	store.ErrNotFound:       {status: 404, Code: "not_found", Message: "Không tìm thấy nội dung này hoặc bạn không có quyền xem."},
-	store.ErrStale:          {status: 409, Code: "stale", Message: "Bảng vừa được người khác thay đổi. Hãy thử lại."},
+	store.ErrStale:          {status: 409, Code: "stale", Message: "Dự án vừa được người khác thay đổi. Hãy thử lại."},
 	store.ErrColumnArchived: {status: 409, Code: "column_archived", Message: "Cột này đang được lưu trữ. Hãy khôi phục cột trước."},
 	store.ErrNotArchived:    {status: 409, Code: "not_archived", Message: "Mục này vừa được khôi phục. Hãy lưu trữ lại trước khi xóa."},
 	store.ErrNotMember:      {status: 400, Code: "not_member", Message: "Người phụ trách phải là thành viên của nhóm."},
-	store.ErrUnknownLabel:   {status: 400, Code: "unknown_label", Message: "Nhãn này không còn trong bảng."},
+	store.ErrUnknownLabel:   {status: 400, Code: "unknown_label", Message: "Nhãn này không còn trong dự án."},
 	store.ErrInvalidInvite:  {status: 404, Code: "invalid_invite", Message: "Lời mời không còn hiệu lực. Hãy xin người mời một lời mời mới."},
 	store.ErrInviteEmail:    {status: 403, Code: "invite_email", Message: "Lời mời này được gửi cho một địa chỉ email khác."},
 	store.ErrAlreadyMember:  {status: 409, Code: "already_member", Message: "Người này đã ở trong nhóm.", Fields: map[string]string{"email": "Người này đã ở trong nhóm."}},
@@ -159,7 +159,7 @@ func (s *Server) authorize(r *http.Request, kind store.Resource, action authz.Ac
 		return "", access, apiError{status: 403, Code: "forbidden", Message: forbiddenMessage}
 	}
 	if access.BoardArchived && action != authz.ViewBoard && action != authz.ManageBoards {
-		return "", access, apiError{status: 409, Code: "board_archived", Message: "Bảng này đang được lưu trữ nên không thể sửa."}
+		return "", access, apiError{status: 409, Code: "board_archived", Message: "Dự án này đang được lưu trữ nên không thể sửa."}
 	}
 	return id, access, nil
 }

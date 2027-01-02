@@ -22,7 +22,7 @@ export function LabelPicker({ board, selected, onChange }: { board: Board; selec
       <PopoverContent align="start" aria-label="Chọn nhãn" className="p-3 text-sm">
         {board.labels.length === 0 && (
           <p className="text-muted-foreground">
-            Bảng này chưa có nhãn nào. {board.role === "owner" || board.role === "admin" ? "Tạo nhãn ở mục Quản lý nhãn trong menu của bảng." : "Chủ nhóm hoặc quản trị viên có thể tạo nhãn cho bảng."}
+            Dự án này chưa có nhãn nào. {board.role === "owner" || board.role === "admin" ? "Tạo nhãn ở mục Quản lý nhãn trong menu của dự án." : "Chủ nhóm hoặc quản trị viên có thể tạo nhãn cho dự án."}
           </p>
         )}
         <ul className="max-h-64 overflow-y-auto">

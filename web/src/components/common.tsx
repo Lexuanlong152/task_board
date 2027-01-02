@@ -85,7 +85,7 @@ export function Dialog({ title, onClose, size = "md", header, children }: { titl
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto bg-brand-dark/50 p-3 sm:p-10">
+        <RadixDialog.Overlay className="fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto bg-ink/50 p-3 sm:p-10">
           <RadixDialog.Content
             aria-describedby={undefined}
             onEscapeKeyDown={(e) => {

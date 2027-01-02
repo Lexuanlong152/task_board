@@ -42,7 +42,7 @@ func readName(w http.ResponseWriter, r *http.Request, max int, message string) (
 
 const (
 	workspaceNameMessage = "Nhập tên nhóm, tối đa 80 ký tự."
-	boardNameMessage     = "Nhập tên bảng, tối đa 80 ký tự."
+	boardNameMessage     = "Nhập tên dự án, tối đa 80 ký tự."
 	columnNameMessage    = "Nhập tên cột, tối đa 50 ký tự."
 )
 
@@ -164,7 +164,7 @@ func (s *Server) updateBoard(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if in.Done != nil {
-		return badRequest("Bảng không có trạng thái hoàn thành.")
+		return badRequest("Dự án không có trạng thái hoàn thành.")
 	}
 	if err := s.store.UpdateBoard(r.Context(), id, currentUser(r).ID, in.Name, in.Archived); err != nil {
 		return err
