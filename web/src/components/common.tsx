@@ -6,6 +6,7 @@ import { Dialog as RadixDialog, DropdownMenu } from "radix-ui";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { messageOf, type User } from "@/lib/api";
 import { useSubmit } from "@/lib/data";
+import { fadeOutOnUnmount } from "@/lib/fade-out";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -85,7 +86,10 @@ export function Dialog({ title, onClose, size = "md", header, children }: { titl
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto bg-ink/50 p-3 sm:p-10">
+        <RadixDialog.Overlay
+          ref={fadeOutOnUnmount}
+          className="fixed inset-0 z-40 grid items-start justify-items-center overflow-y-auto bg-ink/50 p-3 ease-out fill-mode-forwards data-leaving:animate-out data-leaving:duration-150 data-leaving:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 sm:p-10"
+        >
           <RadixDialog.Content
             aria-describedby={undefined}
             onEscapeKeyDown={(e) => {
@@ -98,7 +102,11 @@ export function Dialog({ title, onClose, size = "md", header, children }: { titl
               e.preventDefault();
               (e.currentTarget as HTMLElement).focus();
             }}
-            className={clsx("relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col rounded-lg bg-surface shadow-lift outline-none sm:max-h-[calc(100dvh-5rem)]", dialogSizes[size])}
+            className={clsx(
+              "relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col rounded-lg bg-surface shadow-lift outline-none sm:max-h-[calc(100dvh-5rem)]",
+              "ease-out fill-mode-forwards data-leaving:animate-out data-leaving:duration-150 data-leaving:zoom-out-97 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:slide-in-from-top-2 data-[state=open]:zoom-in-97",
+              dialogSizes[size],
+            )}
           >
             {header && <div className={clsx("shrink-0 border-b border-line py-3 pr-14!", padding)}>{header}</div>}
             <RadixDialog.Title className={header ? "sr-only" : "shrink-0 px-5 pt-5 pr-14 pb-3 text-lg font-semibold"}>{title}</RadixDialog.Title>
@@ -190,7 +198,7 @@ export function Menu({ trigger, children }: { trigger: ReactNode; children: Reac
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-52 rounded-lg border border-line bg-surface p-1 text-sm shadow-lift">
+        <DropdownMenu.Content ref={fadeOutOnUnmount} align="end" sideOffset={6} className="z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-line bg-surface p-1 text-sm shadow-lift ease-out fill-mode-forwards data-leaving:animate-out data-leaving:duration-150 data-leaving:fade-out-0 data-leaving:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
           {children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

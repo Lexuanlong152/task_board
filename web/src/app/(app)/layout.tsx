@@ -14,6 +14,7 @@ import { SearchButton } from "@/components/search";
 import { SidebarNav } from "@/components/sidebar";
 import { api, ApiError, messageOf, type Me } from "@/lib/api";
 import { useMe } from "@/lib/data";
+import { fadeOutOnUnmount } from "@/lib/fade-out";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const me = useMe();
@@ -54,19 +55,20 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
 
   return (
     <div className="flex h-dvh">
-      {!hidden && (
-        <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-surface max-lg:hidden">
+      {/* Khung ngoài co lại, phần trong giữ nguyên bề rộng và bám mép phải, nên trông như trượt ra khỏi màn hình. */}
+      <aside className={clsx("flex shrink-0 justify-end overflow-hidden transition-[width,visibility] duration-200 ease-out max-lg:hidden", hidden ? "invisible w-0" : "w-64")}>
+        <div className="flex w-64 shrink-0 flex-col border-r border-line bg-surface">
           <div className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></div>
           <div className="min-h-0 flex-1 overflow-y-auto"><SidebarNav onCreateWorkspace={createWorkspace} /></div>
-        </aside>
-      )}
+        </div>
+      </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-4">
           <div className="flex shrink-0 items-center gap-2">
             <IconButton label={hidden ? "Hiện thanh bên" : "Ẩn thanh bên"} aria-expanded={!hidden} onClick={toggle} className="size-9! max-lg:hidden"><SidebarLeft className="size-5" /></IconButton>
             <IconButton label="Mở thanh bên" onClick={() => setDrawer(true)} className="size-9! lg:hidden"><SidebarLeft className="size-5" /></IconButton>
             {/* Logo nằm trên thanh bên; không thấy thanh bên thì logo chuyển sang đây, sau một vạch ngăn. */}
-            <div className={clsx("flex items-center gap-2", !hidden && "lg:hidden")}>
+            <div className={clsx("flex items-center gap-2 duration-200 lg:animate-in lg:fade-in-0", !hidden && "lg:hidden")}>
               <span aria-hidden className="h-5 w-px bg-line max-sm:hidden" />
               <Logo short />
             </div>
@@ -91,8 +93,8 @@ function Shell({ me, children }: { me: Me; children: ReactNode }) {
       </div>
       <RadixDialog.Root open={drawer} onOpenChange={setDrawer}>
         <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/50 lg:hidden" />
-          <RadixDialog.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] animate-in flex-col bg-surface shadow-lift outline-none slide-in-from-left lg:hidden">
+          <RadixDialog.Overlay ref={fadeOutOnUnmount} className="fixed inset-0 z-40 bg-ink/50 ease-out fill-mode-forwards data-leaving:animate-out data-leaving:duration-150 data-leaving:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-250 data-[state=open]:fade-in-0 lg:hidden" />
+          <RadixDialog.Content ref={fadeOutOnUnmount} aria-describedby={undefined} className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-surface shadow-lift ease-out outline-none fill-mode-forwards data-leaving:animate-out data-leaving:duration-150 data-leaving:slide-out-to-left data-[state=open]:animate-in data-[state=open]:duration-250 data-[state=open]:slide-in-from-left lg:hidden">
             <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
               <Logo onClick={() => setDrawer(false)} />
               <RadixDialog.Close asChild><IconButton label="Đóng"><CloseCircle className="size-5" /></IconButton></RadixDialog.Close>
