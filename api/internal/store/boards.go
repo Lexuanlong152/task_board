@@ -187,6 +187,30 @@ func (s *Store) UpdateColumn(ctx context.Context, boardID, id, actorID string, p
 	})
 }
 
+// DeleteColumn xóa vĩnh viễn một cột đã lưu trữ cùng mọi thẻ trong đó, kể cả thẻ được lưu trữ riêng.
+func (s *Store) DeleteColumn(ctx context.Context, boardID, id, actorID string) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		if err := lockBoard(ctx, tx, boardID); err != nil {
+			return err
+		}
+		var name string
+		var archived bool
+		var cards int
+		if err := tx.QueryRow(ctx, `SELECT name, archived_at IS NOT NULL, (SELECT count(*) FROM cards WHERE column_id = k.id)
+			FROM board_columns k WHERE id = $1`, id).Scan(&name, &archived, &cards); err != nil {
+			return notFound(err)
+		}
+		if !archived {
+			return ErrNotArchived
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM board_columns WHERE id = $1`, id); err != nil {
+			return err
+		}
+		// ColumnNames đọc lại tên từ dòng này cho các dòng lịch sử cũ.
+		return logActivity(ctx, tx, boardID, nil, actorID, "column.deleted", map[string]any{"columnId": id, "name": name, "cards": cards})
+	})
+}
+
 func (s *Store) MoveColumn(ctx context.Context, boardID, id string, afterID *string) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
 		if err := lockBoard(ctx, tx, boardID); err != nil {
@@ -235,6 +259,7 @@ type ArchivedCard struct {
 	ID             string    `json:"id"`
 	Title          string    `json:"title"`
 	ArchivedAt     time.Time `json:"archivedAt"`
+	ColumnID       string    `json:"columnId"`
 	ColumnName     string    `json:"columnName"`
 	ColumnArchived bool      `json:"columnArchived"`
 }
@@ -246,7 +271,7 @@ func (s *Store) Archived(ctx context.Context, boardID string) ([]ArchivedColumn,
 	if err != nil {
 		return nil, nil, err
 	}
-	cards, err := many[ArchivedCard](ctx, s.pool, `SELECT c.id, c.title, c.archived_at, k.name, k.archived_at IS NOT NULL
+	cards, err := many[ArchivedCard](ctx, s.pool, `SELECT c.id, c.title, c.archived_at, k.id, k.name, k.archived_at IS NOT NULL
 		FROM cards c JOIN board_columns k ON k.id = c.column_id
 		WHERE c.board_id = $1 AND c.archived_at IS NOT NULL ORDER BY c.archived_at DESC`, boardID)
 	return columns, cards, err

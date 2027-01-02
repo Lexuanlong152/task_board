@@ -151,3 +151,39 @@ test("thống kê khớp với bảng và dẫn tới đúng các thẻ", async 
   await tile("Trễ hạn").getByRole("link", { name: "Xem các thẻ" }).click();
   await expect(page.locator("[data-card] p")).toHaveText(["Trễ"]);
 });
+
+test("xóa vĩnh viễn cột và thẻ đã lưu trữ; thành viên thường không có nút xóa", async ({ page, browser }) => {
+  const { guest, columns } = await twoPeople(page, browser, ["Thẻ thừa", "Giữ lại"]);
+  await post(page, `/columns/${columns[1].id}/cards`, { title: "Trong cột thừa" });
+  await card(page, "Thẻ thừa").click();
+  await page.getByRole("button", { name: "Lưu trữ thẻ" }).click();
+  await page.getByRole("button", { name: "Tùy chọn cột Đang làm" }).click();
+  await page.getByRole("menuitem", { name: "Lưu trữ cột" }).click();
+  await expect(guest.getByRole("region", { name: "Đang làm" })).toBeHidden();
+
+  await guest.getByRole("button", { name: "Đã lưu trữ" }).click();
+  const theirs = guest.getByRole("dialog", { name: "Đã lưu trữ" });
+  await expect(theirs.getByRole("listitem")).toHaveCount(2);
+  await expect(theirs.getByRole("button", { name: /Xóa vĩnh viễn/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Đã lưu trữ" }).click();
+  const mine = page.getByRole("dialog", { name: "Đã lưu trữ" });
+  await mine.getByRole("button", { name: "Xóa vĩnh viễn cột Đang làm" }).click();
+  const confirm = page.getByRole("dialog", { name: "Xóa vĩnh viễn cột" });
+  await expect(confirm).toContainText("sẽ mất cùng 1 thẻ bên trong");
+  await confirm.getByRole("button", { name: "Hủy" }).click();
+  await expect(mine.getByRole("listitem")).toHaveCount(2);
+  await mine.getByRole("button", { name: "Xóa vĩnh viễn cột Đang làm" }).click();
+  await confirm.getByRole("button", { name: "Xóa vĩnh viễn" }).click();
+  await expect(confirm).toBeHidden();
+  await mine.getByRole("button", { name: "Xóa vĩnh viễn thẻ Thẻ thừa" }).click();
+  await page.getByRole("dialog", { name: "Xóa vĩnh viễn thẻ" }).getByRole("button", { name: "Xóa vĩnh viễn" }).click();
+  await expect(mine.getByText("Chưa có cột hay thẻ nào")).toBeVisible();
+  await expect(theirs.getByText("Chưa có cột hay thẻ nào")).toBeVisible();
+
+  await mine.getByRole("button", { name: "Đóng" }).click();
+  await expect(page.locator("[data-card]")).toHaveText(["Giữ lại"]);
+  await page.getByRole("button", { name: "Hoạt động" }).click();
+  await expect(page.getByText("đã xóa vĩnh viễn cột “Đang làm” cùng 1 thẻ")).toBeVisible();
+  await expect(page.getByText("đã xóa vĩnh viễn thẻ “Thẻ thừa”")).toBeVisible();
+});

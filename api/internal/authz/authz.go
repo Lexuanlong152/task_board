@@ -17,6 +17,7 @@ const (
 	EditCards                      // tạo, sửa, kéo thẻ; quản lý cột và nhãn trong bảng
 	Comment                        // bình luận
 	ModerateComments               // xóa bình luận của người khác
+	DeleteForever                  // xóa vĩnh viễn cột và thẻ đã lưu trữ
 	ManageBoards                   // tạo, đổi tên, lưu trữ bảng
 	ManageMembers                  // mời, xóa thành viên
 	ManageWorkspace                // đổi vai trò, xóa nhóm
@@ -28,6 +29,7 @@ var minimum = map[Action]Role{
 	EditCards:        Member,
 	Comment:          Member,
 	ModerateComments: Admin,
+	DeleteForever:    Admin,
 	ManageBoards:     Admin,
 	ManageMembers:    Admin,
 	ManageWorkspace:  Owner,

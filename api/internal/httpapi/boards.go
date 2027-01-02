@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -181,6 +182,20 @@ func (s *Server) getArchived(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, map[string]any{"columns": columns, "cards": cards})
+}
+
+// deleteForever xóa hẳn cột hoặc thẻ đã lưu trữ.
+func (s *Server) deleteForever(kind store.Resource, remove func(ctx context.Context, boardID, id, actorID string) error) func(http.ResponseWriter, *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, access, err := s.authorize(r, kind, authz.DeleteForever)
+		if err != nil {
+			return err
+		}
+		if err := remove(r.Context(), access.BoardID, id, currentUser(r).ID); err != nil {
+			return err
+		}
+		return noContent(w)
+	}
 }
 
 func (s *Server) createColumn(w http.ResponseWriter, r *http.Request) error {

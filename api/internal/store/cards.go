@@ -298,3 +298,25 @@ func (s *Store) SetCardArchived(ctx context.Context, boardID, id, actorID string
 		return logActivity(ctx, tx, boardID, &id, actorID, archivedAction("card", archived), nil)
 	})
 }
+
+// DeleteCard xóa vĩnh viễn một thẻ đã lưu trữ cùng bình luận, file và lịch sử của nó. File trên đĩa
+// được trigger đưa vào file_trash để dọn sau.
+func (s *Store) DeleteCard(ctx context.Context, boardID, id, actorID string) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		if err := lockBoard(ctx, tx, boardID); err != nil {
+			return err
+		}
+		var title string
+		var archived bool
+		if err := tx.QueryRow(ctx, `SELECT title, archived_at IS NOT NULL FROM cards WHERE id = $1 FOR UPDATE`, id).Scan(&title, &archived); err != nil {
+			return notFound(err)
+		}
+		if !archived {
+			return ErrNotArchived
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM cards WHERE id = $1`, id); err != nil {
+			return err
+		}
+		return logActivity(ctx, tx, boardID, nil, actorID, "card.deleted", map[string]any{"title": title})
+	})
+}

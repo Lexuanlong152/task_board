@@ -53,6 +53,8 @@ function sentence({ action, data, cardTitle }: Activity, card: ReactNode, names:
     case "column.done_changed": return `đã ${data.done ? "đánh dấu" : "bỏ đánh dấu"} cột “${names.column(data.columnId)}” là cột hoàn thành`;
     case "column.archived": return `đã lưu trữ cột “${names.column(data.columnId)}”`;
     case "column.restored": return `đã khôi phục cột “${names.column(data.columnId)}”`;
+    case "column.deleted": return `đã xóa vĩnh viễn cột “${data.name}”${data.cards ? ` cùng ${data.cards} thẻ` : ""}`;
+    case "card.deleted": return `đã xóa vĩnh viễn thẻ “${data.title}”`;
     case "card.created": return <>đã tạo thẻ {card ?? (data.title === cardTitle ? "" : `“${data.title}” `)} trong cột “{names.column(data.columnId)}”</>;
     case "card.moved": return <>đã chuyển thẻ {card} từ “{names.column(data.from)}” sang “{names.column(data.to)}”</>;
     case "card.archived": return <>đã lưu trữ thẻ {card}</>;

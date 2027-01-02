@@ -37,6 +37,7 @@ var storeErrors = map[error]apiError{
 	store.ErrNotFound:       {status: 404, Code: "not_found", Message: "Không tìm thấy nội dung này hoặc bạn không có quyền xem."},
 	store.ErrStale:          {status: 409, Code: "stale", Message: "Bảng vừa được người khác thay đổi. Hãy thử lại."},
 	store.ErrColumnArchived: {status: 409, Code: "column_archived", Message: "Cột này đang được lưu trữ. Hãy khôi phục cột trước."},
+	store.ErrNotArchived:    {status: 409, Code: "not_archived", Message: "Mục này vừa được khôi phục. Hãy lưu trữ lại trước khi xóa."},
 	store.ErrNotMember:      {status: 400, Code: "not_member", Message: "Người phụ trách phải là thành viên của nhóm."},
 	store.ErrUnknownLabel:   {status: 400, Code: "unknown_label", Message: "Nhãn này không còn trong bảng."},
 	store.ErrInvalidInvite:  {status: 404, Code: "invalid_invite", Message: "Lời mời không còn hiệu lực. Hãy xin người mời một lời mời mới."},

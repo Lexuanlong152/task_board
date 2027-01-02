@@ -21,8 +21,8 @@ type BoardStats struct {
 const finished = `WITH finished AS (
 	SELECT c.created_at, coalesce(
 		(SELECT max(l.created_at) FROM activity_logs l
-			JOIN board_columns t ON t.id = (l.data ->> 'to')::uuid JOIN board_columns f ON f.id = (l.data ->> 'from')::uuid
-			WHERE l.card_id = c.id AND l.action = 'card.moved' AND t.is_done AND NOT f.is_done),
+			JOIN board_columns t ON t.id = (l.data ->> 'to')::uuid LEFT JOIN board_columns f ON f.id = (l.data ->> 'from')::uuid
+			WHERE l.card_id = c.id AND l.action = 'card.moved' AND t.is_done AND NOT coalesce(f.is_done, false)),
 		(SELECT max(l.created_at) FROM activity_logs l WHERE l.card_id = c.id AND l.action = 'card.moved'),
 		c.created_at) AS done_at
 	FROM cards c JOIN board_columns k ON k.id = c.column_id

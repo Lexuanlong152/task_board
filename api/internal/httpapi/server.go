@@ -90,6 +90,7 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Post("/boards/{id}/labels", handle(s.createLabel))
 
 			r.Patch("/columns/{id}", handle(s.updateColumn))
+			r.Delete("/columns/{id}", handle(s.deleteForever(store.Column, s.store.DeleteColumn)))
 			r.Post("/columns/{id}/move", handle(s.moveColumn))
 			r.Post("/columns/{id}/cards", handle(s.createCard))
 
@@ -97,6 +98,7 @@ func (s *Server) Handler() (http.Handler, error) {
 			r.Delete("/labels/{id}", handle(s.deleteLabel))
 
 			r.Patch("/cards/{id}", handle(s.updateCard))
+			r.Delete("/cards/{id}", handle(s.deleteForever(store.CardRes, s.store.DeleteCard)))
 			r.Post("/cards/{id}/move", handle(s.moveCard))
 			r.Post("/cards/{id}/archive", handle(s.archiveCard(true)))
 			r.Post("/cards/{id}/restore", handle(s.archiveCard(false)))
