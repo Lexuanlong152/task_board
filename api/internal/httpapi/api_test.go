@@ -347,6 +347,18 @@ func TestPermissions(t *testing.T) {
 		stranger.call(w.method, w.path, w.in, 404, nil)
 		admin.call(w.method, w.path, w.in, map[string]int{"POST": 201, "PATCH": 204}[w.method], nil)
 	}
+	// Chủ nhóm và quản trị viên quản lý nhãn; thành viên chỉ gắn nhãn có sẵn vào thẻ.
+	member.call("POST", "/boards/"+board+"/labels", body{"name": "x", "color": "red"}, 403, nil)
+	member.call("PATCH", "/labels/"+label.ID, body{"name": "x", "color": "red"}, 403, nil)
+	member.call("DELETE", "/labels/"+label.ID, nil, 403, nil)
+	var byAdmin store.Label
+	admin.call("POST", "/boards/"+board+"/labels", body{"name": "Của quản trị viên", "color": "red"}, 201, &byAdmin)
+	admin.call("PATCH", "/labels/"+byAdmin.ID, body{"name": "Đã sửa", "color": "blue"}, 200, &byAdmin)
+	admin.call("DELETE", "/labels/"+byAdmin.ID, nil, 204, nil)
+	tagged := member.newCard(column, "Gắn nhãn")
+	member.call("PATCH", "/cards/"+tagged.ID, body{"version": 1, "labelIds": []string{label.ID}}, 200, &tagged)
+	e.equal(tagged.LabelIDs, []string{label.ID})
+
 	viewer.board(board)
 	member.newCard(column, "Thành viên tạo được")
 	stranger.call("GET", "/boards/"+board, nil, 404, nil)

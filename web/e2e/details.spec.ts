@@ -168,3 +168,56 @@ test("điện thoại: thẻ có đủ mọi thứ vẫn vừa bề ngang màn h
   expect(await dialog(guest).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
   expect(await width()).toBe(390);
 });
+
+test("nhãn: chủ nhóm và quản trị viên tạo sẵn, sửa, xóa; thành viên chỉ chọn để gắn vào thẻ", async ({ page, browser }) => {
+  const { guest, ws } = await twoPeople(page, browser, ["Việc chung"]);
+  const tile = (p: Page) => p.locator("[data-card]", { hasText: "Việc chung" });
+
+  // Chưa có nhãn: thành viên được chỉ rõ ai tạo, và không có chỗ nào để tự tạo.
+  await expect(guest.getByRole("button", { name: "Tùy chọn bảng" })).toHaveCount(0);
+  await tile(guest).click();
+  await guest.getByRole("dialog").getByRole("button", { name: "Nhãn" }).click();
+  await expect(guest.getByText("Chủ nhóm hoặc quản trị viên có thể tạo nhãn cho bảng.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Tùy chọn bảng" }).click();
+  await page.getByRole("menuitem", { name: "Quản lý nhãn" }).click();
+  const manage = page.getByRole("dialog", { name: "Quản lý nhãn" });
+  const name = manage.getByLabel("Tên nhãn");
+  await manage.getByRole("button", { name: "Tạo nhãn" }).click();
+  await expect(manage.getByText("Nhập tên nhãn")).toBeVisible();
+  for (const label of ["Giao diện", "Lỗi"]) {
+    await name.fill(label);
+    await name.press("Enter"); // nhập liền nhiều nhãn
+    await expect(manage.getByRole("listitem").filter({ hasText: label })).toContainText("0 thẻ");
+    await expect(name).toHaveValue("");
+    await expect(name).toBeFocused();
+  }
+
+  // Nhãn hiện ngay ở thành viên đang mở danh sách chọn.
+  await guest.getByRole("checkbox", { name: "Lỗi" }).click();
+  await expect(guest.getByRole("dialog", { name: "Chọn nhãn" }).getByRole("button")).toHaveCount(0);
+  await expect(manage.getByRole("listitem").filter({ hasText: "Lỗi" })).toContainText("1 thẻ");
+
+  await manage.getByRole("button", { name: "Sửa nhãn Lỗi" }).click();
+  await manage.getByRole("listitem").getByLabel("Tên nhãn").fill("Lỗi nặng");
+  await manage.getByRole("button", { name: "Lưu" }).click();
+  await expect(tile(guest)).toContainText("Lỗi nặng");
+
+  await manage.getByRole("button", { name: "Xóa nhãn Lỗi nặng" }).click();
+  await page.getByRole("dialog", { name: "Xóa nhãn" }).getByRole("button", { name: "Xóa nhãn" }).click();
+  await expect(manage.getByRole("listitem")).toHaveCount(1);
+  await expect(tile(guest)).not.toContainText("Lỗi nặng");
+
+  // Được lên quản trị viên thì tạo được nhãn, không cần tải lại trang.
+  const { members } = await (await page.request.get(`/api/workspaces/${ws}`)).json();
+  const id = members.find((m: { name: string }) => m.name === "Khách Mời").id;
+  await page.request.patch(`/api/workspaces/${ws}/members/${id}`, { data: { role: "admin" } });
+  await guest.keyboard.press("Escape");
+  await guest.keyboard.press("Escape");
+  await expect(guest.getByRole("dialog")).toHaveCount(0);
+  await guest.getByRole("button", { name: "Tùy chọn bảng" }).click();
+  await guest.getByRole("menuitem", { name: "Quản lý nhãn" }).click();
+  await guest.getByLabel("Tên nhãn").fill("Của quản trị viên");
+  await guest.getByRole("button", { name: "Tạo nhãn" }).click();
+  await expect(manage.getByRole("listitem").filter({ hasText: "Của quản trị viên" })).toBeVisible();
+});

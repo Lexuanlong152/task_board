@@ -78,6 +78,7 @@ Trình duyệt ──> Next.js (3000) ──/api/*──> Go (8090) ──> Post
 - **Tìm kiếm** (Ctrl+K) quét tiêu đề, mô tả và bình luận ở mọi bảng mình xem được, không cần gõ dấu. PostgreSQL bỏ dấu bằng `unaccent` và tìm bằng chỉ mục trigram (`pg_trgm`), nên từ gõ dở như "khac" cũng ra "khách". Migration tự cài hai extension này; database phải cho phép dùng chúng. Xem `api/internal/store/search.go`.
 - **Lọc trong bảng** chạy ngay ở trình duyệt vì bảng đã có đủ thẻ, và nằm trên URL nên gửi link được. Kéo thẻ khi đang lọc vẫn tính theo cả các thẻ bị ẩn. Xem `web/src/lib/filter.ts`.
 - **Lịch sử** được ghi vào bảng `activity_logs` cùng giao dịch với thay đổi, kèm giá trị cũ và mới. Đọc từng trang theo id của dòng cuối, nên có dòng mới chen vào cũng không bị lặp hay sót. Xem `api/internal/store/activity.go`.
+- **Nhãn** do chủ nhóm hoặc quản trị viên tạo sẵn cho từng bảng (menu của bảng → Quản lý nhãn). Trong thẻ, mọi người chỉ chọn nhãn có sẵn.
 - **Xóa vĩnh viễn** chỉ áp dụng cho cột và thẻ đã lưu trữ, và chỉ chủ nhóm hoặc quản trị viên làm được. Lịch sử của bảng vẫn giữ tên cột đã xóa; lịch sử riêng của thẻ thì mất theo thẻ.
 - **Thống kê**: số thẻ hiện tại tính từ dữ liệu của bảng; số thẻ xong theo tuần và thời gian hoàn thành tính từ lịch sử kéo thẻ vào cột hoàn thành. Dùng trung vị thay cho trung bình để một thẻ bị bỏ quên lâu không kéo lệch con số. Xem `api/internal/store/stats.go`.
 
