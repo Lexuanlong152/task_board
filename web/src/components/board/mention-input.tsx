@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Member } from "@/lib/api";
 import { mentionAt } from "@/lib/mentions";
 import { Avatar } from "../common";
@@ -26,13 +27,13 @@ export function MentionInput({ label, value, onChange, onSubmit, members, names,
     if (!at || caret === null) return;
     const inserted = `@${names.get(member.id)} `;
     const next = at.start + inserted.length;
-    onChange(value.slice(0, at.start) + inserted + value.slice(caret));
-    setCaret(null);
-    // Đợi React đưa chữ mới vào ô rồi mới đặt được con trỏ.
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.setSelectionRange(next, next);
+    // Đưa chữ mới vào ô ngay để đặt được con trỏ. Đợi tới khung hình sau thì người gõ nhanh bị kéo con trỏ về giữa chừng.
+    flushSync(() => {
+      onChange(value.slice(0, at.start) + inserted + value.slice(caret));
+      setCaret(null);
     });
+    input.current?.focus();
+    input.current?.setSelectionRange(next, next);
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
